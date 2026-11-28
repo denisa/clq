@@ -211,6 +211,15 @@
     "output": "2.0.0\n"
   },
   {
+    "title": "cli -nextVersion requires unreleased first release",
+    "name": "released_and_yanked.md",
+    "arguments": [
+      "-nextVersion"
+    ],
+    "result": 1,
+    "error": "❗️ validation error: -nextVersion requires release[0] to be [Unreleased]\n"
+  },
+  {
     "name": "unreleased_and_yanked.md",
     "arguments": [
       "-release"

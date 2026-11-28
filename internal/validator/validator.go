@@ -21,6 +21,7 @@ type Validator struct {
 	text                     strings.Builder
 	hasIntroductionHeading   bool
 	h1Released, h1Unreleased bool
+	firstReleaseUnreleased   bool
 	changes                  changelog.ChangeMap
 	hasChangeDescriptions    bool
 	changelog                *changelog.Changelog
@@ -47,6 +48,10 @@ func NewValidator(config config.Config) *Validator {
 
 func (r *Validator) NextVersion() string {
 	return r.nextVersion
+}
+
+func (r *Validator) FirstReleaseIsUnreleased() bool {
+	return r.firstReleaseUnreleased
 }
 
 func (r *Validator) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
@@ -119,6 +124,10 @@ func (r *Validator) visitHeading2() (ast.WalkStatus, error) {
 	release := h.(changelog.Release)
 	if err := r.validateReleaseHeading(release); err != nil {
 		return ast.WalkStop, err
+	}
+
+	if !r.h1Released && !r.h1Unreleased {
+		r.firstReleaseUnreleased = !release.HasBeenReleased()
 	}
 
 	if r.h1Unreleased && release.HasBeenReleased() {

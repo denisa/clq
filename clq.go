@@ -110,6 +110,11 @@ func (clq *Clq) entryPoint(name string, arguments ...string) int {
 			continue
 		}
 		if *nextVersion {
+			if !validation.FirstReleaseIsUnreleased() {
+				clq.error(document, fmt.Errorf("validation error: -nextVersion requires release[0] to be [Unreleased]"))
+				hasError = true
+				continue
+			}
 			clq.output(document, validation.NextVersion())
 			continue
 		}
