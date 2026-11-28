@@ -193,6 +193,33 @@
     "result": 0
   },
   {
+    "title": "cli -nextVersion",
+    "name": "unreleased_and_yanked.md",
+    "arguments": [
+      "-nextVersion"
+    ],
+    "result": 0,
+    "output": "1.2.4\n"
+  },
+  {
+    "title": "cli -nextVersion major bump",
+    "arguments": [
+      "-nextVersion"
+    ],
+    "input": "# Change log\n## [Unreleased]\n### Added\n- a new feature\n## [1.2.3] - 2020-02-29\n### Fixed\n- an old fix",
+    "result": 0,
+    "output": "2.0.0\n"
+  },
+  {
+    "title": "cli -nextVersion requires unreleased first release",
+    "name": "released_and_yanked.md",
+    "arguments": [
+      "-nextVersion"
+    ],
+    "result": 1,
+    "error": "❗️ validation error: -nextVersion requires release[0] to be [Unreleased]\n"
+  },
+  {
     "name": "unreleased_and_yanked.md",
     "arguments": [
       "-release"
@@ -366,7 +393,7 @@
       "-unsupported"
     ],
     "result": 2,
-    "error": "flag provided but not defined: -unsupported\n\nUsage: clq { flags } <path to changelog.md>\n\nOptions are:\n  -changeMap string\n    \tName of a file defining the mapping from change kind to semantic version change\n  -output string\n    \tOutput format, for complex result. One of: json|md (default \"json\")\n  -query string\n    \tA query to extract information out of the change log\n  -release\n    \tEnable release-mode validation\n  -version\n    \tPrints clq version\n  -with-filename\n    \tAlways print filename headers with output lines\n"
+    "error": "flag provided but not defined: -unsupported\n\nUsage: clq { flags } <path to changelog.md>\n\nOptions are:\n  -changeMap string\n    \tName of a file defining the mapping from change kind to semantic version change\n  -nextVersion\n    \tPrint the version for the [Unreleased] section\n  -output string\n    \tOutput format, for complex result. One of: json|md (default \"json\")\n  -query string\n    \tA query to extract information out of the change log\n  -release\n    \tEnable release-mode validation\n  -version\n    \tPrints clq version\n  -with-filename\n    \tAlways print filename headers with output lines\n"
   },
   {
     "title": "cli -version",

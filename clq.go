@@ -44,6 +44,7 @@ func (clq *Clq) entryPoint(name string, arguments ...string) int {
 	var formatName = options.String("output", "json", "Output format, for complex result. One of: json|md")
 	var queryString = options.String("query", "", "A query to extract information out of the change log")
 	var release = options.Bool("release", false, "Enable release-mode validation")
+	var nextVersion = options.Bool("nextVersion", false, "Print the version for the [Unreleased] section")
 	var showVersion = options.Bool("version", false, "Prints clq version")
 	options.BoolVar(&clq.verbose, "with-filename", false, "Always print filename headers with output lines")
 
@@ -97,14 +98,24 @@ func (clq *Clq) entryPoint(name string, arguments ...string) int {
 		}
 		cfg := config.NewConfig(validatorOpts...)
 
+		validation := validator.NewValidator(cfg)
 		validationEngine := renderer.NewRenderer(
 			renderer.WithNodeRenderers(
-				util.Prioritized(validator.NewValidator(cfg), 1000)))
+				util.Prioritized(validation, 1000)))
 
 		var buf bytes.Buffer
 		if err := validationEngine.Render(&buf, source, doc); err != nil {
 			clq.error(document, err)
 			hasError = true
+			continue
+		}
+		if *nextVersion {
+			if !validation.FirstReleaseIsUnreleased() {
+				clq.error(document, fmt.Errorf("validation error: -nextVersion requires release[0] to be [Unreleased]"))
+				hasError = true
+				continue
+			}
+			clq.output(document, validation.NextVersion())
 			continue
 		}
 		clq.output(document, queryEngine.Result())

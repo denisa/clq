@@ -28,6 +28,8 @@ Usage: clq { options } path_to_changelog.md
 Options are:
   -changeMap name
       name of a file defining the mapping from change kind to semantic version change
+  -nextVersion
+      Print the version for the [Unreleased] section
   -output format
       the format to apply to the result of a (complex) query. Supports `json` and `md` (markdown); defaults to `json`
   -query string
@@ -47,6 +49,8 @@ Example:
   nor has been *[YANKED]*. This validation is recommended before cutting a release or merging to main.
 - `clq -query releases[0].version CHANGELOG.md`  
   validates the complete changelog and returns the version of the most recent release.
+- `clq -nextVersion CHANGELOG.md`
+  validates the complete changelog and prints the version implied by the `[Unreleased]` changes and the most recent released version.
 
 ### Execution with Docker
 
