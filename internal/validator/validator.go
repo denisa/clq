@@ -25,9 +25,10 @@ type Validator struct {
 	hasChangeDescriptions    bool
 	changelog                *changelog.Changelog
 	previousRelease          changelog.Release
+	nextVersion              string
 }
 
-func NewValidator(config config.Config) renderer.NodeRenderer {
+func NewValidator(config config.Config) *Validator {
 	hf := changelog.NewHeadingFactory(config.ChangeKind())
 
 	r := &Validator{
@@ -42,6 +43,10 @@ func NewValidator(config config.Config) renderer.NodeRenderer {
 	}
 
 	return r
+}
+
+func (r *Validator) NextVersion() string {
+	return r.nextVersion
 }
 
 func (r *Validator) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
@@ -114,6 +119,11 @@ func (r *Validator) visitHeading2() (ast.WalkStatus, error) {
 	release := h.(changelog.Release)
 	if err := r.validateReleaseHeading(release); err != nil {
 		return ast.WalkStop, err
+	}
+
+	if r.h1Unreleased && release.HasBeenReleased() {
+		increment, _ := r.changeKind.IncrementFor(r.changes)
+		r.nextVersion = release.NextRelease(increment).String()
 	}
 
 	if r.previousRelease.IsRelease() && release.IsRelease() {
