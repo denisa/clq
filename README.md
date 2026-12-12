@@ -72,7 +72,7 @@ clq:
 ---
 ```
 
-`clq.changemap` accepts a YAML list of mappings or a JSON string; an explicit
+`clq.changemap` accepts a structured list of mappings; an explicit
 `-changeMap` takes precedence.
 
 `clq.releaseWithUnreleased` allows an

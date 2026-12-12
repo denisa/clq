@@ -44,11 +44,8 @@ func ParseChangeKind(data []byte) (*ChangeKind, error) {
 	return c, nil
 }
 
-// ParseChangeKindValue loads a change map from its JSON string or structured data.
+// ParseChangeKindValue loads a change map from structured data.
 func ParseChangeKindValue(value any) (*ChangeKind, error) {
-	if data, ok := value.(string); ok {
-		return ParseChangeKind([]byte(data))
-	}
 	data, err := json.Marshal(value)
 	if err != nil {
 		return nil, err

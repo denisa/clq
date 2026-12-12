@@ -108,15 +108,16 @@ func TestFrontMatterSettings(t *testing.T) {
 		args                               []string
 		code                               int
 	}{
-		{name: "yaml map", input: "---\nclq:\n  changemap: '" + customMap + "'\n---\n" + customBody},
+		{name: "json string map rejected", input: "---\nclq:\n  changemap: '" + customMap + "'\n---\n" + customBody, code: 1, errorContains: "invalid front matter change map"},
 		{name: "structured yaml map", input: "---\nclq:\n  changemap:\n    - name: Fixed\n      increment: patch\n    - name: Added\n      increment: minor\n---\n# Change log\n## [Unreleased]\n### Added\n- feature\n## [1.0.0] - 2020-06-20\n### Fixed\n- fix\n", args: []string{"-nextVersion"}, output: "1.1.0\n"},
 		{name: "structured yaml map cli override", input: "---\nclq:\n  changemap:\n    - name: Custom\n      increment: major\n---\n# Change log\n## [Unreleased]\n### Fixed\n- feature\n## [1.0.0] - 2020-06-20\n### Fixed\n- fix\n", args: []string{"-changeMap", "internal/changelog/testdata/patch_only.json", "-nextVersion"}, output: "1.0.1\n"},
-		{name: "toml settings", input: "+++\n[clq]\nchangemap = '" + customMap + "'\nreleaseWithUnreleased = true\noutput = 'md'\n+++\n" + customBody, args: []string{"-release", "-query", "releases[0].changes[]/"}, output: "### Custom\n- fix\n"},
+		{name: "toml settings", input: "+++\n[clq]\nchangemap = [{ name = 'Custom', increment = 'patch' }]\nreleaseWithUnreleased = true\noutput = 'md'\n+++\n" + customBody, args: []string{"-release", "-query", "releases[0].changes[]/"}, output: "### Custom\n- fix\n"},
+		{name: "toml json string map rejected", input: "+++\n[clq]\nchangemap = '" + customMap + "'\n+++\n" + customBody, code: 1, errorContains: "invalid front matter change map"},
 		{name: "explicit map overrides invalid content", input: "---\nclq:\n  changemap: invalid\n---\n" + body, args: []string{"-changeMap", "internal/changelog/testdata/patch_only.json"}},
 		{name: "explicit empty map uses default", input: "---\nclq:\n  changemap: invalid\n---\n" + body, args: []string{"-changeMap", ""}},
-		{name: "embedded map replaces default", input: "---\nclq:\n  changemap: '" + customMap + "'\n---\n" + body, code: 1, errorContains: "Unknown change heading"},
+		{name: "embedded map replaces default", input: "---\nclq:\n  changemap:\n    - name: Custom\n      increment: patch\n---\n" + body, code: 1, errorContains: "Unknown change heading"},
 		{name: "invalid map", input: "---\nclq:\n  changemap: invalid\n---\n" + body, code: 1, errorContains: "invalid front matter change map"},
-		{name: "null map entry", input: "---\nclq:\n  changemap: '[null]'\n---\n" + body, code: 1, errorContains: "invalid null change kind"},
+		{name: "null map entry", input: "---\nclq:\n  changemap: [null]\n---\n" + body, code: 1, errorContains: "invalid null change kind"},
 		{name: "invalid yaml", input: "---\nclq:\n  output: [\n---\n" + body, code: 1, errorContains: "invalid front matter"},
 		{name: "invalid type", input: "---\nclq:\n  releaseWithUnreleased: not-a-boolean\n---\n" + body, code: 1, errorContains: "invalid front matter"},
 		{name: "release allowed", input: "---\nclq:\n  releaseWithUnreleased: true\n---\n" + body, args: []string{"-release"}},
@@ -151,7 +152,7 @@ func TestFrontMatterPerDocument(t *testing.T) {
 	dir := t.TempDir()
 	first := filepath.Join(dir, "first.md")
 	second := filepath.Join(dir, "second.md")
-	require.NoError(t, os.WriteFile(first, []byte("---\nclq:\n  output: md\n  changemap: '[{\"name\":\"Custom\",\"increment\":\"patch\"}]'\n  releaseWithUnreleased: true\n---\n# First\n## [Unreleased]\n### Custom\n- first\n"), 0600))
+	require.NoError(t, os.WriteFile(first, []byte("---\nclq:\n  output: md\n  changemap:\n    - name: Custom\n      increment: patch\n  releaseWithUnreleased: true\n---\n# First\n## [Unreleased]\n### Custom\n- first\n"), 0600))
 	require.NoError(t, os.WriteFile(second, []byte("# Second\n## [1.0.0] - 2020-06-20\n### Fixed\n- second\n"), 0600))
 	var stdout, stderr strings.Builder
 	clq := &Clq{stdout: &stdout, stderr: &stderr}
