@@ -7,9 +7,9 @@ import (
 
 // A Config struct has configurations for the Validator.
 type Config struct {
-	release    bool
-	listener   changelog.Listener
-	changeKind *changelog.ChangeKind
+	allowUnreleased, release bool
+	listener                 changelog.Listener
+	changeKind               *changelog.ChangeKind
 }
 
 // NewConfig builds a new Config with all Options.
@@ -21,6 +21,9 @@ func NewConfig(opts ...Option) Config {
 	return config
 }
 
+func (c Config) IsUnreleasedAllowed() bool {
+	return c.allowUnreleased
+}
 func (c Config) IsRelease() bool {
 	return c.release
 }

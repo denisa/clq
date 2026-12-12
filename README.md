@@ -35,6 +35,8 @@ Options are:
       A query to extract information out of the change log
   -release
       Enable release-mode validation
+  -validation mode
+      Set validation mode: `feature` (default), `released`, or `unreleased`
   -with-filename
       Always print filename headers with output lines
 ```
@@ -44,8 +46,8 @@ Example:
 - `clq CHANGELOG.md`  
   validates the file.
 - `clq -release CHANGELOG.md`  
-  validates the file and further enforces that the most recent release is neither *[Unreleased]*
-  nor has been *[YANKED]*. This validation is recommended before cutting a release or merging to main.
+  validates the file and by default requires the most recent release to be neither *[Unreleased]*
+  nor *[YANKED]*. This validation is recommended before cutting a release or merging to main.
 - `clq -query releases[0].version CHANGELOG.md`  
   validates the complete changelog and returns the version of the most recent release.
 - `clq -nextVersion CHANGELOG.md`

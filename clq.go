@@ -21,6 +21,19 @@ import (
 
 var version string
 
+func validationMode(mode string) (release, allowUnreleased bool, err error) {
+	switch mode {
+	case "feature":
+		return false, false, nil
+	case "released":
+		return true, false, nil
+	case "unreleased":
+		return true, true, nil
+	default:
+		return false, false, fmt.Errorf("invalid validation mode %q (one of: feature, released, unreleased)", mode)
+	}
+}
+
 type Clq struct {
 	stdin          io.Reader
 	stdout, stderr io.Writer
@@ -45,11 +58,21 @@ func (clq *Clq) entryPoint(name string, arguments ...string) int {
 	var queryString = options.String("query", "", "A query to extract information out of the change log")
 	var release = options.Bool("release", false, "Enable release-mode validation")
 	var nextVersion = options.Bool("nextVersion", false, "Print the version for the [Unreleased] section")
+	var validation = options.String("validation", "", "Validation mode. One of: feature|released|unreleased")
 	var showVersion = options.Bool("version", false, "Prints clq version")
 	options.BoolVar(&clq.verbose, "with-filename", false, "Always print filename headers with output lines")
 
 	if options.Parse(arguments) != nil {
 		return 2
+	}
+
+	cliFlags := make(map[string]bool)
+	options.Visit(func(f *flag.Flag) { cliFlags[f.Name] = true })
+	if cliFlags["validation"] {
+		if _, _, err := validationMode(*validation); err != nil {
+			clq.error("", err)
+			return 2
+		}
 	}
 
 	if *showVersion {
@@ -92,7 +115,14 @@ func (clq *Clq) entryPoint(name string, arguments ...string) int {
 		reader := text.NewReader(source)
 		doc := goldmark.DefaultParser().Parse(reader)
 
-		validatorOpts := []config.Option{config.WithRelease(*release), config.WithChangeKind(changeKind)}
+		documentRelease := *release
+		allowUnreleased := false
+		if cliFlags["validation"] {
+			documentRelease, allowUnreleased, _ = validationMode(*validation)
+		} else if cliFlags["release"] {
+			documentRelease = *release
+		}
+		validatorOpts := []config.Option{config.WithRelease(documentRelease), config.WithAllowUnreleased(allowUnreleased), config.WithChangeKind(changeKind)}
 		if queryEngine.HasQuery() {
 			validatorOpts = append(validatorOpts, config.WithListener(queryEngine))
 		}

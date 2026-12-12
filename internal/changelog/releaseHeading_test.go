@@ -79,10 +79,24 @@ func TestReleaseReleasedLabel(t *testing.T) {
 	assertions.True(r.HasBeenReleased())
 }
 
+func TestReleaseNoVersionShouldFail(t *testing.T) {
+	ck, _ := NewChangeKind("")
+	hf := NewHeadingFactory(ck)
+	_, err := hf.newRelease(" - 2020-02-15")
+	require.Error(t, err)
+}
+
 func TestReleaseEmptyVersionShouldFail(t *testing.T) {
 	ck, _ := NewChangeKind("")
 	hf := NewHeadingFactory(ck)
 	_, err := hf.newRelease("[] - 2020-02-15")
+	require.Error(t, err)
+}
+
+func TestReleaseBlankVersionShouldFail(t *testing.T) {
+	ck, _ := NewChangeKind("")
+	hf := NewHeadingFactory(ck)
+	_, err := hf.newRelease("[    ] - 2020-02-15")
 	require.Error(t, err)
 }
 
@@ -257,9 +271,9 @@ func TestNextRelease(t *testing.T) {
 }
 
 func TestSubexp(t *testing.T) {
-	require.Equal(t, 1, subexp([]string { "group1", "group2" }, "group2") )
+	require.Equal(t, 1, subexp([]string{"group1", "group2"}, "group2"))
 }
 
 func TestSubexpPanic(t *testing.T) {
-	require.PanicsWithValue(t, "Group `groupNotPresent` missing from regular expression", func() { subexp([]string { "group1", "group2" }, "groupNotPresent") } )
+	require.PanicsWithValue(t, "Group `groupNotPresent` missing from regular expression", func() { subexp([]string{"group1", "group2"}, "groupNotPresent") })
 }
