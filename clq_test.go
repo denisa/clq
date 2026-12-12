@@ -99,6 +99,39 @@ func TestScenarios(t *testing.T) {
 	}
 }
 
+func TestValidationOptions(t *testing.T) {
+	const body = "# Change log\n## [Unreleased]\n### Fixed\n- fix\n"
+	const allow = "---\nclq:\n  releaseWithUnreleased: true\n---\n"
+	const deny = "---\nclq:\n  releaseWithUnreleased: false\n---\n"
+	tests := []struct {
+		name, input, errorContains string
+		args                       []string
+		code                       int
+	}{
+		{name: "validation feature", input: body, args: []string{"-validation", "feature"}},
+		{name: "validation released", input: body, args: []string{"-validation", "released"}, code: 1, errorContains: "not supported in release mode"},
+		{name: "validation unreleased", input: body, args: []string{"-validation", "unreleased"}},
+		{name: "validation invalid", input: body, args: []string{"-validation", "invalid"}, code: 2, errorContains: "invalid validation mode"},
+		{name: "default feature allows", input: body, args: []string{}},
+		{name: "default release denies", input: body, args: []string{"-release"}, code: 1, errorContains: "not supported in release mode"},
+		{name: "still rejects duplicates", input: body + "## [Unreleased]\n### Fixed\n- other\n", args: []string{"-validation", "unreleased"}, code: 1, errorContains: "Multiple \"[Unreleased]\""},
+		{name: "still rejects late unreleased", input: "# Change log\n## [1.0.0] - 2020-06-20\n### Fixed\n- fix\n## [Unreleased]\n### Fixed\n- other\n", args: []string{"-validation", "unreleased"}, code: 1, errorContains: "must come before any release"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr strings.Builder
+			clq := &Clq{stdin: strings.NewReader(tt.input), stdout: &stdout, stderr: &stderr}
+			require.Equal(t, tt.code, clq.entryPoint("clq", tt.args...))
+			require.Empty(t, stdout.String())
+			if tt.errorContains == "" {
+				require.Empty(t, stderr.String())
+			} else {
+				require.Contains(t, stderr.String(), tt.errorContains)
+			}
+		})
+	}
+}
+
 func (s Scenario) executeClq(assertions *assert.Assertions) {
 	var actualOutput strings.Builder
 	var actualErr strings.Builder

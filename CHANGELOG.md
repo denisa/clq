@@ -20,6 +20,10 @@ Categories, defined in [changemap.json](.github/clq/changemap.json):
 
 ## [Unreleased]
 
+### Added
+
+- New cli option `-validation feature|released|unreleased`.
+
 ### Fixed
 
 - Go Report Card has been sunset, removed the badge from the `README.md`

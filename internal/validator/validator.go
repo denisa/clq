@@ -16,7 +16,7 @@ import (
 // A Validator struct is an implementation of renderer.NodeRenderer that validates
 // a changelog.
 type Validator struct {
-	release                  bool
+	allowUnreleased, release bool
 	changeKind               *changelog.ChangeKind
 	text                     strings.Builder
 	hasIntroductionHeading   bool
@@ -32,10 +32,11 @@ func NewValidator(config config.Config) *Validator {
 	hf := changelog.NewHeadingFactory(config.ChangeKind())
 
 	r := &Validator{
-		release:    config.IsRelease(),
-		changeKind: config.ChangeKind(),
-		changes:    make(changelog.ChangeMap),
-		changelog:  changelog.NewChangelog(hf),
+		allowUnreleased: config.IsUnreleasedAllowed(),
+		release:         config.IsRelease(),
+		changeKind:      config.ChangeKind(),
+		changes:         make(changelog.ChangeMap),
+		changelog:       changelog.NewChangelog(hf),
 	}
 
 	if ok, listeners := config.Listeners(); ok {
@@ -174,7 +175,7 @@ func (r *Validator) validateReleaseHeading(release changelog.Release) error {
 			}
 		}
 	} else {
-		if r.release {
+		if r.release && !r.allowUnreleased {
 			return fmt.Errorf("validation error: \"[Unreleased]\" not supported in release mode %v", r.changelog)
 		}
 		if r.h1Unreleased {
