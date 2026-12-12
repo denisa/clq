@@ -52,6 +52,26 @@ Example:
 - `clq -nextVersion CHANGELOG.md`
   validates the complete changelog and prints the version implied by the `[Unreleased]` changes and the most recent released version.
 
+### Document settings
+
+A changelog may begin with YAML or TOML front matter. The following YAML example
+sets defaults for this document:
+
+```yaml
+---
+clq:changemap: |
+  [{"name": "Custom", "increment": "patch"}]
+clq:releaseWithUnreleased: true
+clq:output: md
+---
+```
+
+`clq:changemap` contains the JSON change map (not a filename); an explicit
+`-changeMap` takes precedence. `clq:releaseWithUnreleased` allows an
+`[Unreleased]` first release in release mode, without disabling other
+validation. `clq:output` defaults to `json` and is overridden by `-output`.
+Settings apply independently to each input document.
+
 ### Execution with Docker
 
 A small minimal Docker image offers a simple no-installation executable. This image’s label is the release version,

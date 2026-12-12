@@ -99,6 +99,61 @@ func TestScenarios(t *testing.T) {
 	}
 }
 
+func TestFrontMatterSettings(t *testing.T) {
+	const body = "# Change log\n## [Unreleased]\n### Fixed\n- fix\n"
+	const customBody = "# Change log\n## [Unreleased]\n### Custom\n- fix\n"
+	const customMap = `[{"name":"Custom","increment":"patch"}]`
+	tests := []struct {
+		name, input, output, errorContains string
+		args                               []string
+		code                               int
+	}{
+		{name: "yaml map", input: "---\nclq:changemap: '" + customMap + "'\n---\n" + customBody},
+		{name: "toml settings", input: "+++\n\"clq:changemap\" = '" + customMap + "'\n\"clq:releaseWithUnreleased\" = true\n\"clq:output\" = 'md'\n+++\n" + customBody, args: []string{"-release", "-query", "releases[0].changes[]/"}, output: "### Custom\n- fix\n"},
+		{name: "explicit map overrides invalid content", input: "---\nclq:changemap: invalid\n---\n" + body, args: []string{"-changeMap", "internal/changelog/testdata/patch_only.json"}},
+		{name: "explicit empty map uses default", input: "---\nclq:changemap: invalid\n---\n" + body, args: []string{"-changeMap", ""}},
+		{name: "embedded map replaces default", input: "---\nclq:changemap: '" + customMap + "'\n---\n" + body, code: 1, errorContains: "Unknown change heading"},
+		{name: "invalid map", input: "---\nclq:changemap: invalid\n---\n" + body, code: 1, errorContains: "invalid front matter change map"},
+		{name: "null map entry", input: "---\nclq:changemap: '[null]'\n---\n" + body, code: 1, errorContains: "invalid null change kind"},
+		{name: "invalid yaml", input: "---\nclq:output: [\n---\n" + body, code: 1, errorContains: "invalid front matter"},
+		{name: "invalid type", input: "---\nclq:releaseWithUnreleased: not-a-boolean\n---\n" + body, code: 1, errorContains: "invalid front matter"},
+		{name: "release allowed", input: "---\nclq:releaseWithUnreleased: true\n---\n" + body, args: []string{"-release"}},
+		{name: "release denied", input: "---\nclq:releaseWithUnreleased: false\n---\n" + body, args: []string{"-release"}, code: 1, errorContains: "not supported in release mode"},
+		{name: "release still checks duplicates", input: "---\nclq:releaseWithUnreleased: true\n---\n" + body + "## [Unreleased]\n### Fixed\n- other\n", args: []string{"-release"}, code: 1, errorContains: "Multiple \"[Unreleased]\""},
+		{name: "markdown output", input: "---\nclq:output: md\n---\n" + body, args: []string{"-query", "releases[0].changes[]/"}, output: "### Fixed\n- fix\n"},
+		{name: "explicit output overrides", input: "---\nclq:output: md\n---\n" + body, args: []string{"-output", "json", "-query", "releases[0].changes[]/"}, output: "[{\"descriptions\":[\"fix\"],\"title\":\"Fixed\"}]\n"},
+		{name: "invalid output", input: "---\nclq:output: ascii\n---\n" + body, code: 1, errorContains: "unrecognized output format"},
+		{name: "override invalid output", input: "---\nclq:output: ascii\n---\n" + body, args: []string{"-output", "json"}},
+		{name: "unrelated metadata", input: "---\ntitle: example\n---\n" + body},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr strings.Builder
+			clq := &Clq{stdin: strings.NewReader(tt.input), stdout: &stdout, stderr: &stderr}
+			require.Equal(t, tt.code, clq.entryPoint("clq", tt.args...))
+			require.Equal(t, tt.output, stdout.String())
+			if tt.errorContains == "" {
+				require.Empty(t, stderr.String())
+			} else {
+				require.Contains(t, stderr.String(), tt.errorContains)
+			}
+		})
+	}
+}
+
+func TestFrontMatterPerDocument(t *testing.T) {
+	dir := t.TempDir()
+	first := filepath.Join(dir, "first.md")
+	second := filepath.Join(dir, "second.md")
+	require.NoError(t, os.WriteFile(first, []byte("---\nclq:output: md\nclq:changemap: '[{\"name\":\"Custom\",\"increment\":\"patch\"}]'\nclq:releaseWithUnreleased: true\n---\n# First\n## [Unreleased]\n### Custom\n- first\n"), 0600))
+	require.NoError(t, os.WriteFile(second, []byte("# Second\n## [1.0.0] - 2020-06-20\n### Fixed\n- second\n"), 0600))
+	var stdout, stderr strings.Builder
+	clq := &Clq{stdout: &stdout, stderr: &stderr}
+	require.Equal(t, 0, clq.entryPoint("clq", "-release", "-query", "releases[0].changes[]/", first, second))
+	require.Equal(t, "✅ "+first+": ### Custom\n- first\n✅ "+second+": [{\"descriptions\":[\"second\"],\"title\":\"Fixed\"}]\n", stdout.String())
+	require.Empty(t, stderr.String())
+}
+
 func (s Scenario) executeClq(assertions *assert.Assertions) {
 	var actualOutput strings.Builder
 	var actualErr strings.Builder
