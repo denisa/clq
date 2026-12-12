@@ -158,6 +158,78 @@ func TestFrontMatterPerDocument(t *testing.T) {
 	require.Empty(t, stderr.String())
 }
 
+func TestReleaseUnreleasedOptions(t *testing.T) {
+	const body = "# Change log\n## [Unreleased]\n### Fixed\n- fix\n"
+	const allow = "---\nclq:\n  releaseWithUnreleased: true\n---\n"
+	const deny = "---\nclq:\n  releaseWithUnreleased: false\n---\n"
+	tests := []struct {
+		name, input, errorContains string
+		args                       []string
+		code                       int
+	}{
+		{name: "default denies", input: body, args: []string{"-release"}, code: 1, errorContains: "not supported in release mode"},
+		{name: "front matter allows", input: allow + body, args: []string{"-release"}},
+		{name: "front matter denies", input: deny + body, args: []string{"-release"}, code: 1, errorContains: "not supported in release mode"},
+		{name: "allow without front matter", input: body, args: []string{"-release", "-releaseWithUnreleased"}},
+		{name: "allow overrides false", input: deny + body, args: []string{"-release", "-releaseWithUnreleased"}},
+		{name: "deny without front matter", input: body, args: []string{"-release", "-releaseWithoutUnreleased"}, code: 1, errorContains: "not supported in release mode"},
+		{name: "deny overrides true", input: allow + body, args: []string{"-release", "-releaseWithoutUnreleased"}, code: 1, errorContains: "not supported in release mode"},
+		{name: "allow requires release", input: body, args: []string{"-releaseWithUnreleased"}, code: 2, errorContains: "require -release"},
+		{name: "deny requires release", input: body, args: []string{"-releaseWithoutUnreleased"}, code: 2, errorContains: "require -release"},
+		{name: "release false rejected", input: body, args: []string{"-release=false", "-releaseWithUnreleased"}, code: 2, errorContains: "require -release"},
+		{name: "flags conflict", input: body, args: []string{"-release", "-releaseWithUnreleased", "-releaseWithoutUnreleased"}, code: 2, errorContains: "cannot be used together"},
+		{name: "false still counts as present", input: deny + body, args: []string{"-release", "-releaseWithUnreleased=false"}},
+		{name: "false flags conflict", input: body, args: []string{"-release", "-releaseWithUnreleased=false", "-releaseWithoutUnreleased"}, code: 2, errorContains: "cannot be used together"},
+		{name: "still rejects duplicates", input: body + "## [Unreleased]\n### Fixed\n- other\n", args: []string{"-release", "-releaseWithUnreleased"}, code: 1, errorContains: "Multiple \"[Unreleased]\""},
+		{name: "still rejects late unreleased", input: "# Change log\n## [1.0.0] - 2020-06-20\n### Fixed\n- fix\n## [Unreleased]\n### Fixed\n- other\n", args: []string{"-release", "-releaseWithUnreleased"}, code: 1, errorContains: "must come before any release"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr strings.Builder
+			clq := &Clq{stdin: strings.NewReader(tt.input), stdout: &stdout, stderr: &stderr}
+			require.Equal(t, tt.code, clq.entryPoint("clq", tt.args...))
+			require.Empty(t, stdout.String())
+			if tt.errorContains == "" {
+				require.Empty(t, stderr.String())
+			} else {
+				require.Contains(t, stderr.String(), tt.errorContains)
+			}
+		})
+	}
+}
+
+func TestReleaseUnreleasedOptionMultipleDocuments(t *testing.T) {
+	dir := t.TempDir()
+	first := filepath.Join(dir, "first.md")
+	second := filepath.Join(dir, "second.md")
+	body := "# Change log\n## [Unreleased]\n### Fixed\n- fix\n"
+	require.NoError(t, os.WriteFile(first, []byte("---\nclq:\n  releaseWithUnreleased: false\n---\n"+body), 0600))
+	require.NoError(t, os.WriteFile(second, []byte("---\nclq:\n  releaseWithUnreleased: true\n---\n"+body), 0600))
+
+	for _, tt := range []struct {
+		name, option string
+		code         int
+		errors       bool
+	}{
+		{name: "allow all", option: "-releaseWithUnreleased"},
+		{name: "deny all", option: "-releaseWithoutUnreleased", code: 1, errors: true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr strings.Builder
+			clq := &Clq{stdout: &stdout, stderr: &stderr}
+			require.Equal(t, tt.code, clq.entryPoint("clq", "-release", tt.option, first, second))
+			require.Empty(t, stdout.String())
+			if tt.errors {
+				require.Contains(t, stderr.String(), first)
+				require.Contains(t, stderr.String(), second)
+				require.Equal(t, 2, strings.Count(stderr.String(), "not supported in release mode"))
+			} else {
+				require.Empty(t, stderr.String())
+			}
+		})
+	}
+}
+
 func (s Scenario) executeClq(assertions *assert.Assertions) {
 	var actualOutput strings.Builder
 	var actualErr strings.Builder
