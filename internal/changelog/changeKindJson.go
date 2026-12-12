@@ -38,6 +38,9 @@ func (ck *ChangeKind) UnmarshalJSON(data []byte) error {
 		return err
 	}
 	for _, val := range dto {
+		if val == nil {
+			return fmt.Errorf("invalid null change kind")
+		}
 		inc, err := semver.NewIdentifier(val.Increment)
 		if err != nil {
 			return fmt.Errorf("error parsing  %q: %q", val.Name, err)

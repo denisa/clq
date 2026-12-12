@@ -68,6 +68,11 @@ func TestChangeKindFromWrongFileStructure(t *testing.T) {
 	require.Error(t, err)
 }
 
+func TestParseChangeKindValueUnsupportedStructuredValue(t *testing.T) {
+	_, err := ParseChangeKindValue(make(chan int))
+	require.Error(t, err)
+}
+
 func TestEmojiWrongHeading(t *testing.T) {
 	ck, err := NewChangeKind("testdata/patch_only.json")
 	require.NoError(t, err)

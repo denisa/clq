@@ -23,6 +23,7 @@ Categories, defined in [changemap.json](.github/clq/changemap.json):
 ### Added
 
 - New cli option pair `releaseWithUnreleased`/`releaseWithoutUnreleased` for the release mode.
+- The changelog can start with a frontmatter section (yaml, json) that supports clq and custom settings.
 
 ### Fixed
 

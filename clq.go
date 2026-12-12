@@ -14,12 +14,21 @@ import (
 	"github.com/denisa/clq/internal/query"
 	"github.com/denisa/clq/internal/validator"
 	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/renderer"
 	"github.com/yuin/goldmark/text"
 	"github.com/yuin/goldmark/util"
+	"go.abhg.dev/goldmark/frontmatter"
 )
 
 var version string
+
+type documentSettings struct {
+	CLQ struct {
+		ChangeMap             any  `yaml:"changeMap" toml:"changeMap"`
+		ReleaseWithUnreleased bool `yaml:"releaseWithUnreleased" toml:"releaseWithUnreleased"`
+	} `yaml:"clq" toml:"clq"`
+}
 
 type Clq struct {
 	stdin          io.Reader
@@ -89,12 +98,13 @@ func (clq *Clq) entryPoint(name string, arguments ...string) int {
 			clq.error("", err)
 			return 2
 		}
-
-		queryEngine, err := query.NewEngine(*queryString, outputFormat)
-		if err != nil {
+		if _, err := query.NewEngine(*queryString, outputFormat); err != nil {
 			clq.error("", err)
 			return 2
 		}
+
+		md := goldmark.New(goldmark.WithExtensions(&frontmatter.Extender{}))
+
 		source, err := clq.readInput(document)
 		if err != nil {
 			clq.error(document, err)
@@ -102,16 +112,39 @@ func (clq *Clq) entryPoint(name string, arguments ...string) int {
 			continue
 		}
 
-		reader := text.NewReader(source)
-		doc := goldmark.DefaultParser().Parse(reader)
+		ctx := parser.NewContext()
+		doc := md.Parser().Parse(text.NewReader(source), parser.WithContext(ctx))
+		var settings documentSettings
+		var metadata map[string]any
+		if data := frontmatter.Get(ctx); data != nil {
+			if err := data.Decode(&settings); err != nil {
+				clq.error(document, fmt.Errorf("invalid front matter: %w", err))
+				hasError = true
+				continue
+			}
+			_ = data.Decode(&metadata)
+		}
 
-		allowUnreleased := false
+		documentChangeKind := changeKind
+		if settings.CLQ.ChangeMap != nil && !cliFlags["changeMap"] {
+			documentChangeKind, err = changelog.ParseChangeKindValue(settings.CLQ.ChangeMap)
+			if err != nil {
+				clq.error(document, fmt.Errorf("invalid front matter change map: %w", err))
+				hasError = true
+				continue
+			}
+		}
+
+		queryEngine, _ := query.NewEngine(*queryString, outputFormat)
+		queryEngine.FrontMatter(metadata)
+
+		allowUnreleased := settings.CLQ.ReleaseWithUnreleased
 		if cliFlags["releaseWithUnreleased"] {
 			allowUnreleased = true
 		} else if cliFlags["releaseWithoutUnreleased"] {
 			allowUnreleased = false
 		}
-		validatorOpts := []config.Option{config.WithRelease(*release), config.WithAllowUnreleased(allowUnreleased), config.WithChangeKind(changeKind)}
+		validatorOpts := []config.Option{config.WithRelease(*release), config.WithAllowUnreleased(allowUnreleased), config.WithChangeKind(documentChangeKind)}
 		if queryEngine.HasQuery() {
 			validatorOpts = append(validatorOpts, config.WithListener(queryEngine))
 		}

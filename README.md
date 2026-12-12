@@ -35,6 +35,10 @@ Options are:
       A query to extract information out of the change log
   -release
       Enable release-mode validation
+  -releaseWithUnreleased
+      Allow [Unreleased] in release mode
+  -releaseWithoutUnreleased
+      Disallow [Unreleased] in release mode
   -with-filename
       Always print filename headers with output lines
 ```
@@ -44,12 +48,46 @@ Example:
 - `clq CHANGELOG.md`  
   validates the file.
 - `clq -release CHANGELOG.md`  
-  validates the file and further enforces that the most recent release is neither *[Unreleased]*
-  nor has been *[YANKED]*. This validation is recommended before cutting a release or merging to main.
+  validates the file and by default requires the most recent release to be neither *[Unreleased]*
+  nor *[YANKED]*. Document settings may allow *[Unreleased]*.
 - `clq -query releases[0].version CHANGELOG.md`  
   validates the complete changelog and returns the version of the most recent release.
 - `clq -nextVersion CHANGELOG.md`
   validates the complete changelog and prints the version implied by the `[Unreleased]` changes and the most recent released version.
+
+### Document settings
+
+A changelog may begin with YAML or TOML front matter. The following YAML example
+sets defaults for this document:
+
+```yaml
+---
+clq:
+  changeMap:
+    - name: Custom
+      increment: patch
+  releaseWithUnreleased: true
+  output: md
+---
+```
+
+`clq.changeMap` accepts a structured list of mappings; an explicit
+`-changeMap` takes precedence.
+
+`clq.releaseWithUnreleased` allows an
+`[Unreleased]` first release in release mode, without disabling other
+validation. With `-release`, use `-releaseWithUnreleased` or
+`-releaseWithoutUnreleased` to override this setting. The two options cannot
+be combined, and specifying either option (even with `=false`) selects it.
+
+`clq.output` defaults to `json` and is overridden by `-output`.
+Settings apply independently to each input document.
+
+Front matter can also be queried from the command line, for example
+`-query frontmatter.clq.output` returns the configured output format, or an
+empty result if the attribute is not defined.
+
+Front matter can contain any custom attribute, whose value can be queried.
 
 ### Execution with Docker
 
