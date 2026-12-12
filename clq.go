@@ -14,12 +14,20 @@ import (
 	"github.com/denisa/clq/internal/query"
 	"github.com/denisa/clq/internal/validator"
 	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/renderer"
 	"github.com/yuin/goldmark/text"
 	"github.com/yuin/goldmark/util"
+	"go.abhg.dev/goldmark/frontmatter"
 )
 
 var version string
+
+type documentSettings struct {
+	ChangeMap             *string `yaml:"clq:changemap" toml:"clq:changemap"`
+	ReleaseWithUnreleased bool    `yaml:"clq:releaseWithUnreleased" toml:"clq:releaseWithUnreleased"`
+	Output                *string `yaml:"clq:output" toml:"clq:output"`
+}
 
 type Clq struct {
 	stdin          io.Reader
@@ -69,19 +77,21 @@ func (clq *Clq) entryPoint(name string, arguments ...string) int {
 		return 2
 	}
 
+	cliFlags := make(map[string]bool)
+	options.Visit(func(f *flag.Flag) { cliFlags[f.Name] = true })
+	initialFormat, err := output.NewFormat(*formatName)
+	if err != nil {
+		clq.error("", err)
+		return 2
+	}
+	if _, err := query.NewEngine(*queryString, initialFormat); err != nil {
+		clq.error("", err)
+		return 2
+	}
+
+	md := goldmark.New(goldmark.WithExtensions(&frontmatter.Extender{}))
 	var hasError bool
 	for _, document := range clq.documents {
-		outputFormat, err := output.NewFormat(*formatName)
-		if err != nil {
-			clq.error("", err)
-			return 2
-		}
-
-		queryEngine, err := query.NewEngine(*queryString, outputFormat)
-		if err != nil {
-			clq.error("", err)
-			return 2
-		}
 		source, err := clq.readInput(document)
 		if err != nil {
 			clq.error(document, err)
@@ -89,10 +99,45 @@ func (clq *Clq) entryPoint(name string, arguments ...string) int {
 			continue
 		}
 
-		reader := text.NewReader(source)
-		doc := goldmark.DefaultParser().Parse(reader)
+		ctx := parser.NewContext()
+		doc := md.Parser().Parse(text.NewReader(source), parser.WithContext(ctx))
+		var settings documentSettings
+		if data := frontmatter.Get(ctx); data != nil {
+			if err := data.Decode(&settings); err != nil {
+				clq.error(document, fmt.Errorf("invalid front matter: %w", err))
+				hasError = true
+				continue
+			}
+		}
 
-		validatorOpts := []config.Option{config.WithRelease(*release), config.WithChangeKind(changeKind)}
+		documentChangeKind := changeKind
+		if settings.ChangeMap != nil && !cliFlags["changeMap"] {
+			documentChangeKind, err = changelog.ParseChangeKind([]byte(*settings.ChangeMap))
+			if err != nil {
+				clq.error(document, fmt.Errorf("invalid front matter change map: %w", err))
+				hasError = true
+				continue
+			}
+		}
+		documentFormat := *formatName
+		if settings.Output != nil && !cliFlags["output"] {
+			documentFormat = *settings.Output
+		}
+		outputFormat, err := output.NewFormat(documentFormat)
+		if err != nil {
+			clq.error(document, err)
+			hasError = true
+			continue
+		}
+
+		queryEngine, err := query.NewEngine(*queryString, outputFormat)
+		if err != nil {
+			clq.error(document, err)
+			hasError = true
+			continue
+		}
+
+		validatorOpts := []config.Option{config.WithRelease(*release && !settings.ReleaseWithUnreleased), config.WithChangeKind(documentChangeKind)}
 		if queryEngine.HasQuery() {
 			validatorOpts = append(validatorOpts, config.WithListener(queryEngine))
 		}

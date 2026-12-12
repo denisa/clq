@@ -32,8 +32,13 @@ func NewChangeKind(fileName string) (*ChangeKind, error) {
 		return nil, e
 	}
 
+	return ParseChangeKind(file)
+}
+
+// ParseChangeKind loads a change map from its JSON content.
+func ParseChangeKind(data []byte) (*ChangeKind, error) {
 	c := &ChangeKind{changes: make(changeKindToConfig)}
-	if err := json.Unmarshal(file, c); err != nil {
+	if err := json.Unmarshal(data, c); err != nil {
 		return nil, err
 	}
 	return c, nil
