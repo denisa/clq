@@ -18,11 +18,17 @@ Categories, defined in [changemap.json](.github/clq/changemap.json):
   - `Fixed` for any bugfixes.
   - `Security` in case of vulnerabilities.
 
+## [1.9.1] - 2026-12-12
+
+### Fixed
+
+- Bumps `static` from `20260413-musl-alpine3.24` to `20261020-musl-alpine3.24`.
+
 ## [1.9.0] - 2026-12-11
 
 ### Added
 
-- New option `-nextVersion` derive the version an `[Unreleased]` entry should have from its change kinds and the next
+- New option `-nextVersion` derives the version an `[Unreleased]` entry should have from its change kinds and the next
   released entry. It is an error to use this option when the initial release is not `[Unreleased]`.
   A single `[Unreleased]` entry returns `0.1.0`.
 
