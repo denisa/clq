@@ -211,6 +211,24 @@
     "output": "2.0.0\n"
   },
   {
+    "title": "cli -nextVersion unrelease only",
+    "arguments": [
+      "-nextVersion"
+    ],
+    "input": "# Change log\n## [Unreleased]\n### Added\n- a new feature",
+    "result": 0,
+    "output": "0.1.0\n"
+  },
+  {
+    "title": "cli -nextVersion multiple releases",
+    "arguments": [
+      "-nextVersion"
+    ],
+    "input": "# Change log\n## [Unreleased]\n### Fixed\n- a new fix\n## [1.2.3] - 2020-02-29\n### Fixed\n- an old fix\n## [1.2.2] - 2020-02-28\n### Fixed\n- an older fix",
+    "result": 0,
+    "output": "1.2.4\n"
+  },
+  {
     "title": "cli -nextVersion requires unreleased first release",
     "name": "released_and_yanked.md",
     "arguments": [
