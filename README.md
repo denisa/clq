@@ -64,14 +64,15 @@ sets defaults for this document:
 ```yaml
 ---
 clq:
-  changemap: |
-    [{"name": "Custom", "increment": "patch"}]
+  changemap:
+    - name: Custom
+      increment: patch
   releaseWithUnreleased: true
   output: md
 ---
 ```
 
-`clq.changemap` contains the JSON change map (not a filename); an explicit
+`clq.changemap` accepts a YAML list of mappings or a JSON string; an explicit
 `-changeMap` takes precedence.
 
 `clq.releaseWithUnreleased` allows an

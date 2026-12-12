@@ -109,6 +109,8 @@ func TestFrontMatterSettings(t *testing.T) {
 		code                               int
 	}{
 		{name: "yaml map", input: "---\nclq:\n  changemap: '" + customMap + "'\n---\n" + customBody},
+		{name: "structured yaml map", input: "---\nclq:\n  changemap:\n    - name: Fixed\n      increment: patch\n    - name: Added\n      increment: minor\n---\n# Change log\n## [Unreleased]\n### Added\n- feature\n## [1.0.0] - 2020-06-20\n### Fixed\n- fix\n", args: []string{"-nextVersion"}, output: "1.1.0\n"},
+		{name: "structured yaml map cli override", input: "---\nclq:\n  changemap:\n    - name: Custom\n      increment: major\n---\n# Change log\n## [Unreleased]\n### Fixed\n- feature\n## [1.0.0] - 2020-06-20\n### Fixed\n- fix\n", args: []string{"-changeMap", "internal/changelog/testdata/patch_only.json", "-nextVersion"}, output: "1.0.1\n"},
 		{name: "toml settings", input: "+++\n[clq]\nchangemap = '" + customMap + "'\nreleaseWithUnreleased = true\noutput = 'md'\n+++\n" + customBody, args: []string{"-release", "-query", "releases[0].changes[]/"}, output: "### Custom\n- fix\n"},
 		{name: "explicit map overrides invalid content", input: "---\nclq:\n  changemap: invalid\n---\n" + body, args: []string{"-changeMap", "internal/changelog/testdata/patch_only.json"}},
 		{name: "explicit empty map uses default", input: "---\nclq:\n  changemap: invalid\n---\n" + body, args: []string{"-changeMap", ""}},

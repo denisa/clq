@@ -25,7 +25,7 @@ var version string
 
 type documentSettings struct {
 	CLQ struct {
-		ChangeMap             *string `yaml:"changemap" toml:"changemap"`
+		ChangeMap             any     `yaml:"changemap" toml:"changemap"`
 		ReleaseWithUnreleased bool    `yaml:"releaseWithUnreleased" toml:"releaseWithUnreleased"`
 		Output                *string `yaml:"output" toml:"output"`
 	} `yaml:"clq" toml:"clq"`
@@ -131,7 +131,7 @@ func (clq *Clq) entryPoint(name string, arguments ...string) int {
 
 		documentChangeKind := changeKind
 		if settings.CLQ.ChangeMap != nil && !cliFlags["changeMap"] {
-			documentChangeKind, err = changelog.ParseChangeKind([]byte(*settings.CLQ.ChangeMap))
+			documentChangeKind, err = changelog.ParseChangeKindValue(settings.CLQ.ChangeMap)
 			if err != nil {
 				clq.error(document, fmt.Errorf("invalid front matter change map: %w", err))
 				hasError = true

@@ -44,6 +44,18 @@ func ParseChangeKind(data []byte) (*ChangeKind, error) {
 	return c, nil
 }
 
+// ParseChangeKindValue loads a change map from its JSON string or structured data.
+func ParseChangeKindValue(value any) (*ChangeKind, error) {
+	if data, ok := value.(string); ok {
+		return ParseChangeKind([]byte(data))
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeKind(data)
+}
+
 // IncrementFor returns the increment kind to apply for a set of change kinds and the reason for it.
 func (ck *ChangeKind) IncrementFor(c ChangeMap) (semver.Identifier, string) {
 	increment := semver.Build
