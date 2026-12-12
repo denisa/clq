@@ -59,18 +59,23 @@ sets defaults for this document:
 
 ```yaml
 ---
-clq:changemap: |
-  [{"name": "Custom", "increment": "patch"}]
-clq:releaseWithUnreleased: true
-clq:output: md
+clq:
+  changemap: |
+    [{"name": "Custom", "increment": "patch"}]
+  releaseWithUnreleased: true
+  output: md
 ---
 ```
 
-`clq:changemap` contains the JSON change map (not a filename); an explicit
-`-changeMap` takes precedence. `clq:releaseWithUnreleased` allows an
+`clq.changemap` contains the JSON change map (not a filename); an explicit
+`-changeMap` takes precedence. `clq.releaseWithUnreleased` allows an
 `[Unreleased]` first release in release mode, without disabling other
-validation. `clq:output` defaults to `json` and is overridden by `-output`.
+validation. `clq.output` defaults to `json` and is overridden by `-output`.
 Settings apply independently to each input document.
+
+Front matter can also be queried dynamically, for example
+`-query frontmatter.clq.output` returns the configured output format, or an
+empty result if the attribute is not defined.
 
 ### Execution with Docker
 

@@ -1,6 +1,7 @@
 package query
 
 import (
+	"fmt"
 	"strings"
 
 	"github.com/denisa/clq/internal/changelog"
@@ -9,9 +10,10 @@ import (
 
 // Engine tracks the evaluation of the overall query against the complete changelog.
 type Engine struct {
-	output  output.Format
-	queries []Query
-	current int
+	output          output.Format
+	queries         []Query
+	current         int
+	frontMatterPath []string
 }
 
 // NewEngine parses the query and constructs a new dedicated query engine.
@@ -19,6 +21,14 @@ type Engine struct {
 func NewEngine(query string, outputFormat output.Format) (*Engine, error) {
 	qe := &Engine{output: outputFormat}
 	if query == "" {
+		return qe, nil
+	}
+
+	if strings.HasPrefix(query, "frontmatter.") {
+		qe.frontMatterPath = strings.Split(strings.TrimPrefix(query, "frontmatter."), ".")
+		if len(qe.frontMatterPath) < 2 {
+			return nil, fmt.Errorf("frontmatter query requires at least two attributes")
+		}
 		return qe, nil
 	}
 
@@ -43,9 +53,29 @@ func NewEngine(query string, outputFormat output.Format) (*Engine, error) {
 	return qe, nil
 }
 
+// FrontMatter writes the value selected by a frontmatter query, if present.
+func (qe *Engine) FrontMatter(metadata map[string]any) {
+	if len(qe.frontMatterPath) == 0 {
+		return
+	}
+
+	var value any = metadata
+	for _, attribute := range qe.frontMatterPath {
+		fields, ok := value.(map[string]any)
+		if !ok {
+			return
+		}
+		value = fields[attribute]
+		if value == nil {
+			return
+		}
+	}
+	qe.output.Set(fmt.Sprint(value))
+}
+
 // HasQuery is true the Engine was constructed with a non-empty query.
 // a Engine with an empty query is a no-op and an be skipped.
-func (qe *Engine) HasQuery() bool { return len(qe.queries) > 0 }
+func (qe *Engine) HasQuery() bool { return len(qe.queries) > 0 || len(qe.frontMatterPath) > 0 }
 
 // Result returns the result of the query evaluation.
 func (qe *Engine) Result() string {

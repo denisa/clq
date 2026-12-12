@@ -24,9 +24,11 @@ import (
 var version string
 
 type documentSettings struct {
-	ChangeMap             *string `yaml:"clq:changemap" toml:"clq:changemap"`
-	ReleaseWithUnreleased bool    `yaml:"clq:releaseWithUnreleased" toml:"clq:releaseWithUnreleased"`
-	Output                *string `yaml:"clq:output" toml:"clq:output"`
+	CLQ struct {
+		ChangeMap             *string `yaml:"changemap" toml:"changemap"`
+		ReleaseWithUnreleased bool    `yaml:"releaseWithUnreleased" toml:"releaseWithUnreleased"`
+		Output                *string `yaml:"output" toml:"output"`
+	} `yaml:"clq" toml:"clq"`
 }
 
 type Clq struct {
@@ -102,7 +104,13 @@ func (clq *Clq) entryPoint(name string, arguments ...string) int {
 		ctx := parser.NewContext()
 		doc := md.Parser().Parse(text.NewReader(source), parser.WithContext(ctx))
 		var settings documentSettings
+		var metadata map[string]any
 		if data := frontmatter.Get(ctx); data != nil {
+			if err := data.Decode(&metadata); err != nil {
+				clq.error(document, fmt.Errorf("invalid front matter: %w", err))
+				hasError = true
+				continue
+			}
 			if err := data.Decode(&settings); err != nil {
 				clq.error(document, fmt.Errorf("invalid front matter: %w", err))
 				hasError = true
@@ -111,8 +119,8 @@ func (clq *Clq) entryPoint(name string, arguments ...string) int {
 		}
 
 		documentChangeKind := changeKind
-		if settings.ChangeMap != nil && !cliFlags["changeMap"] {
-			documentChangeKind, err = changelog.ParseChangeKind([]byte(*settings.ChangeMap))
+		if settings.CLQ.ChangeMap != nil && !cliFlags["changeMap"] {
+			documentChangeKind, err = changelog.ParseChangeKind([]byte(*settings.CLQ.ChangeMap))
 			if err != nil {
 				clq.error(document, fmt.Errorf("invalid front matter change map: %w", err))
 				hasError = true
@@ -120,8 +128,8 @@ func (clq *Clq) entryPoint(name string, arguments ...string) int {
 			}
 		}
 		documentFormat := *formatName
-		if settings.Output != nil && !cliFlags["output"] {
-			documentFormat = *settings.Output
+		if settings.CLQ.Output != nil && !cliFlags["output"] {
+			documentFormat = *settings.CLQ.Output
 		}
 		outputFormat, err := output.NewFormat(documentFormat)
 		if err != nil {
@@ -131,8 +139,9 @@ func (clq *Clq) entryPoint(name string, arguments ...string) int {
 		}
 
 		queryEngine, _ := query.NewEngine(*queryString, outputFormat)
+		queryEngine.FrontMatter(metadata)
 
-		validatorOpts := []config.Option{config.WithRelease(*release && !settings.ReleaseWithUnreleased), config.WithChangeKind(documentChangeKind)}
+		validatorOpts := []config.Option{config.WithRelease(*release && !settings.CLQ.ReleaseWithUnreleased), config.WithChangeKind(documentChangeKind)}
 		if queryEngine.HasQuery() {
 			validatorOpts = append(validatorOpts, config.WithListener(queryEngine))
 		}
