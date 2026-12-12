@@ -130,12 +130,7 @@ func (clq *Clq) entryPoint(name string, arguments ...string) int {
 			continue
 		}
 
-		queryEngine, err := query.NewEngine(*queryString, outputFormat)
-		if err != nil {
-			clq.error(document, err)
-			hasError = true
-			continue
-		}
+		queryEngine, _ := query.NewEngine(*queryString, outputFormat)
 
 		validatorOpts := []config.Option{config.WithRelease(*release && !settings.ReleaseWithUnreleased), config.WithChangeKind(documentChangeKind)}
 		if queryEngine.HasQuery() {
