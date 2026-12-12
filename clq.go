@@ -44,11 +44,24 @@ func (clq *Clq) entryPoint(name string, arguments ...string) int {
 	var formatName = options.String("output", "json", "Output format, for complex result. One of: json|md")
 	var queryString = options.String("query", "", "A query to extract information out of the change log")
 	var release = options.Bool("release", false, "Enable release-mode validation")
+	options.Bool("releaseWithUnreleased", false, "Allow [Unreleased] in release mode")
+	options.Bool("releaseWithoutUnreleased", false, "Disallow [Unreleased] in release mode")
 	var nextVersion = options.Bool("nextVersion", false, "Print the version for the [Unreleased] section")
 	var showVersion = options.Bool("version", false, "Prints clq version")
 	options.BoolVar(&clq.verbose, "with-filename", false, "Always print filename headers with output lines")
 
 	if options.Parse(arguments) != nil {
+		return 2
+	}
+
+	cliFlags := make(map[string]bool)
+	options.Visit(func(f *flag.Flag) { cliFlags[f.Name] = true })
+	if cliFlags["releaseWithUnreleased"] && cliFlags["releaseWithoutUnreleased"] {
+		clq.error("", fmt.Errorf("-releaseWithUnreleased and -releaseWithoutUnreleased cannot be used together"))
+		return 2
+	}
+	if (cliFlags["releaseWithUnreleased"] || cliFlags["releaseWithoutUnreleased"]) && !*release {
+		clq.error("", fmt.Errorf("-releaseWithUnreleased and -releaseWithoutUnreleased require -release"))
 		return 2
 	}
 
@@ -92,7 +105,13 @@ func (clq *Clq) entryPoint(name string, arguments ...string) int {
 		reader := text.NewReader(source)
 		doc := goldmark.DefaultParser().Parse(reader)
 
-		validatorOpts := []config.Option{config.WithRelease(*release), config.WithChangeKind(changeKind)}
+		allowUnreleased := false
+		if cliFlags["releaseWithUnreleased"] {
+			allowUnreleased = true
+		} else if cliFlags["releaseWithoutUnreleased"] {
+			allowUnreleased = false
+		}
+		validatorOpts := []config.Option{config.WithRelease(*release), config.WithAllowUnreleased(allowUnreleased), config.WithChangeKind(changeKind)}
 		if queryEngine.HasQuery() {
 			validatorOpts = append(validatorOpts, config.WithListener(queryEngine))
 		}

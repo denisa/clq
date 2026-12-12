@@ -20,6 +20,10 @@ Categories, defined in [changemap.json](.github/clq/changemap.json):
 
 ## [Unreleased]
 
+### Added
+
+- New cli option pair `releaseWithUnreleased`/`releaseWithoutUnreleased` for the release mode.
+
 ### Fixed
 
 - Go Report Card has been sunset, removed the badge from the `README.md`

@@ -59,3 +59,20 @@ func WithRelease(release bool) interface {
 } {
 	return &withRelease{release}
 }
+
+// ------------- AllowUnreleased -------------
+type withAllowUnreleased struct {
+	value bool
+}
+
+func (o *withAllowUnreleased) SetValidationOption(c *Config) {
+	c.allowUnreleased = o.value
+}
+
+// WithRelease is a functional option that allow you to set the Release mode to
+// the Validator.
+func WithAllowUnreleased(allowUnreleased bool) interface {
+	Option
+} {
+	return &withAllowUnreleased{allowUnreleased}
+}
