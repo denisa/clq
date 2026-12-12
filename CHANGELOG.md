@@ -18,6 +18,14 @@ Categories, defined in [changemap.json](.github/clq/changemap.json):
   - `Fixed` for any bugfixes.
   - `Security` in case of vulnerabilities.
 
+## [1.9.0] - 2026-12-11
+
+### Added
+
+- New option `-nextVersion` derive the version an `[Unreleased]` entry should have from its change kinds and the next
+  released entry. It is an error to use this option when the initial release is not `[Unreleased]`.
+  A single `[Unreleased]` entry returns `0.1.0`.
+
 ## [1.8.31] - 2026-11-15
 
 ### Fixed
