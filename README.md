@@ -68,14 +68,20 @@ clq:
 ```
 
 `clq.changemap` contains the JSON change map (not a filename); an explicit
-`-changeMap` takes precedence. `clq.releaseWithUnreleased` allows an
+`-changeMap` takes precedence.
+
+`clq.releaseWithUnreleased` allows an
 `[Unreleased]` first release in release mode, without disabling other
-validation. `clq.output` defaults to `json` and is overridden by `-output`.
+validation.
+
+`clq.output` defaults to `json` and is overridden by `-output`.
 Settings apply independently to each input document.
 
-Front matter can also be queried dynamically, for example
+Front matter can also be queried from the command line, for example
 `-query frontmatter.clq.output` returns the configured output format, or an
 empty result if the attribute is not defined.
+
+Front matter can contain any custom attribute, whose value can be queried.
 
 ### Execution with Docker
 

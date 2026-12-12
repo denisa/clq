@@ -125,6 +125,7 @@ func TestFrontMatterSettings(t *testing.T) {
 		{name: "invalid output", input: "---\nclq:\n  output: ascii\n---\n" + body, code: 1, errorContains: "unrecognized output format"},
 		{name: "override invalid output", input: "---\nclq:\n  output: ascii\n---\n" + body, args: []string{"-output", "json"}},
 		{name: "dynamic front matter query", input: "---\nclq:\n  custom:\n    arbitrary: value\n---\n" + body, args: []string{"-query", "frontmatter.clq.custom.arbitrary"}, output: "value\n"},
+		{name: "custom front matter query", input: "---\ncustom:\n    arbitrary: value\n---\n" + body, args: []string{"-query", "frontmatter.custom.arbitrary"}, output: "value\n"},
 		{name: "missing front matter query", input: "---\nclq:\n  custom: {}\n---\n" + body, args: []string{"-query", "frontmatter.clq.custom.arbitrary"}, output: ""},
 		{name: "front matter setting query", input: "---\nclq:\n  output: md\n---\n" + body, args: []string{"-query", "frontmatter.clq.output"}, output: "md\n"},
 		{name: "unrelated metadata", input: "---\ntitle: example\n---\n" + body},
