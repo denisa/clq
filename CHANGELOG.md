@@ -30,6 +30,7 @@ Categories, defined in [changemap.json](.github/clq/changemap.json):
 ### Fixed
 
 - Go Report Card has been sunset, removed the badge from the `README.md`
+- Coverall now natively supports `gcov`.
 
 ## [1.9.3] - 2026-12-29
 

@@ -31,14 +31,11 @@ jobs:
         with:
           go-version-file: go.mod
       - run: make cov
-      - uses: jandelgado/gcov2lcov-action@v1
-        with:
-          infile: out/coverage.out
-          outfile: out/coverage.lcov
       - name: Send coverage
         uses: coverallsapp/github-action@v2
         with:
-          file: out/coverage.lcov
+          file: out/coverage.out
+          format: golang
   test-docker:
     if: ${{ ! github.event.pull_request.draft }}
     runs-on: ubuntu-latest
