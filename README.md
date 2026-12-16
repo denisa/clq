@@ -28,7 +28,7 @@ Options are:
   -changeMap name
       name of a file defining the mapping from change kind to semantic version change
   -nextVersion
-      Print the version for the [Unreleased] section
+      Print the next version, either release[0]'s version or what the [Unreleased] section will be (prefer `-query next_version`)
   -output format
       the format to apply to the result of a (complex) query. Supports `json` and `md` (markdown); defaults to `json`
   -query string
@@ -52,8 +52,8 @@ Example:
   nor *[YANKED]*. Document settings may allow *[Unreleased]*.
 - `clq -query releases[0].version CHANGELOG.md`  
   validates the complete changelog and returns the version of the most recent release.
-- `clq -nextVersion CHANGELOG.md`
-  validates the complete changelog and prints the version implied by the `[Unreleased]` changes and the most recent released version.
+- `clq -query next_version CHANGELOG.md`
+  validates the complete changelog and prints the version implied by the `[Unreleased]` changes and the most recent released version; if release[0] is not `[Unreleased]`, prints its version. `-nextVersion` is the older equivalent.
 
 ### Document settings
 

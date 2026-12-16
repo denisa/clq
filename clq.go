@@ -12,6 +12,8 @@ import (
 	"github.com/denisa/clq/internal/config"
 	"github.com/denisa/clq/internal/output"
 	"github.com/denisa/clq/internal/query"
+	querychangelog "github.com/denisa/clq/internal/query/changelog"
+	queryfrontmatter "github.com/denisa/clq/internal/query/frontmatter"
 	"github.com/denisa/clq/internal/validator"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/parser"
@@ -55,12 +57,20 @@ func (clq *Clq) entryPoint(name string, arguments ...string) int {
 	var release = options.Bool("release", false, "Enable release-mode validation")
 	options.Bool("releaseWithUnreleased", false, "Allow [Unreleased] in release mode")
 	options.Bool("releaseWithoutUnreleased", false, "Disallow [Unreleased] in release mode")
-	var nextVersion = options.Bool("nextVersion", false, "Print the version for the [Unreleased] section")
+	var nextVersion = options.Bool("nextVersion", false, "Print the version for the [Unreleased] section, or release[0]'s version if released (prefer -query next_version)")
 	var showVersion = options.Bool("version", false, "Prints clq version")
 	options.BoolVar(&clq.verbose, "with-filename", false, "Always print filename headers with output lines")
 
 	if options.Parse(arguments) != nil {
 		return 2
+	}
+
+	if *nextVersion {
+		if *queryString != "" {
+			clq.error("", fmt.Errorf("-nextVersion cannot be used with -query"))
+			return 2
+		}
+		*queryString = "next_version"
 	}
 
 	cliFlags := make(map[string]bool)
@@ -98,7 +108,7 @@ func (clq *Clq) entryPoint(name string, arguments ...string) int {
 			clq.error("", err)
 			return 2
 		}
-		if _, err := query.NewEngine(*queryString, outputFormat); err != nil {
+		if _, err := query.NewEngine(*queryString, query.Config{Output: outputFormat}); err != nil {
 			clq.error("", err)
 			return 2
 		}
@@ -135,40 +145,35 @@ func (clq *Clq) entryPoint(name string, arguments ...string) int {
 			}
 		}
 
-		queryEngine, _ := query.NewEngine(*queryString, outputFormat)
-		queryEngine.FrontMatter(metadata)
+		queryEngine, _ := query.NewEngine(*queryString, query.Config{ChangeKind: documentChangeKind, Output: outputFormat})
+		switch qe := queryEngine.(type) {
+		case *queryfrontmatter.Engine:
+			qe.Evaluate(metadata)
+		case *querychangelog.Engine:
 
-		allowUnreleased := settings.CLQ.ReleaseWithUnreleased
-		if cliFlags["releaseWithUnreleased"] {
-			allowUnreleased = true
-		} else if cliFlags["releaseWithoutUnreleased"] {
-			allowUnreleased = false
-		}
-		validatorOpts := []config.Option{config.WithRelease(*release), config.WithAllowUnreleased(allowUnreleased), config.WithChangeKind(documentChangeKind)}
-		if queryEngine.HasQuery() {
-			validatorOpts = append(validatorOpts, config.WithListener(queryEngine))
-		}
-		cfg := config.NewConfig(validatorOpts...)
+			allowUnreleased := settings.CLQ.ReleaseWithUnreleased
+			if cliFlags["releaseWithUnreleased"] {
+				allowUnreleased = true
+			} else if cliFlags["releaseWithoutUnreleased"] {
+				allowUnreleased = false
+			}
+			validatorOpts := []config.Option{config.WithRelease(*release), config.WithAllowUnreleased(allowUnreleased), config.WithChangeKind(documentChangeKind)}
+			if qe.HasQuery() {
+				validatorOpts = append(validatorOpts, config.WithListener(qe))
+			}
+			cfg := config.NewConfig(validatorOpts...)
 
-		validation := validator.NewValidator(cfg)
-		validationEngine := renderer.NewRenderer(
-			renderer.WithNodeRenderers(
-				util.Prioritized(validation, 1000)))
+			validation := validator.NewValidator(cfg)
+			validationEngine := renderer.NewRenderer(
+				renderer.WithNodeRenderers(
+					util.Prioritized(validation, 1000)))
 
-		var buf bytes.Buffer
-		if err := validationEngine.Render(&buf, source, doc); err != nil {
-			clq.error(document, err)
-			hasError = true
-			continue
-		}
-		if *nextVersion {
-			if !validation.FirstReleaseIsUnreleased() {
-				clq.error(document, fmt.Errorf("validation error: -nextVersion requires release[0] to be [Unreleased]"))
+			var buf bytes.Buffer
+			if err := validationEngine.Render(&buf, source, doc); err != nil {
+				clq.error(document, err)
 				hasError = true
 				continue
 			}
-			clq.output(document, validation.NextVersion())
-			continue
 		}
 		clq.output(document, queryEngine.Result())
 	}

@@ -24,13 +24,12 @@ Categories, defined in [changemap.json](.github/clq/changemap.json):
 
 - New cli option pair `releaseWithUnreleased`/`releaseWithoutUnreleased` for the release mode.
 - The changelog can start with a frontmatter section (YAML, JSON) that supports clq and custom settings.
+- `-query next_version` is the preferred alternative to `-nextVersion`.
+- `-nextVersion` returns the version of release[0] when it is not `[Unreleased]`, instead of failing.
 
 ### Fixed
 
 - Coverall now natively supports `gcov`.
-
-### Fixed
-
 - Go Report Card has been sunset, removed the badge from the `README.md`
 
 ## [1.9.1] - 2026-12-12

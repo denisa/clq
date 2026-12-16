@@ -229,13 +229,34 @@
     "output": "1.2.4\n"
   },
   {
-    "title": "cli -nextVersion requires unreleased first release",
+    "title": "cli -nextVersion returns release[0] when released",
     "name": "released_and_yanked.md",
     "arguments": [
       "-nextVersion"
     ],
-    "result": 1,
-    "error": "❗️ validation error: -nextVersion requires release[0] to be [Unreleased]\n"
+    "result": 0,
+    "output": "1.2.3\n"
+  },
+  {
+    "title": "cli -query next_version returns release[0] when released",
+    "name": "released_and_yanked.md",
+    "arguments": [
+      "-query",
+      "next_version"
+    ],
+    "result": 0,
+    "output": "1.2.3\n"
+  },
+  {
+    "title": "-query next_version or -nextVersion",
+    "name": "released_and_yanked.md",
+    "arguments": [
+      "-nextVersion",
+      "-query",
+      "next_version"
+    ],
+    "result": 2,
+    "error": "❗️ -nextVersion cannot be used with -query\n"
   },
   {
     "name": "unreleased_and_yanked.md",
@@ -411,7 +432,7 @@
       "-unsupported"
     ],
     "result": 2,
-    "error": "flag provided but not defined: -unsupported\n\nUsage: clq { flags } <path to changelog.md>\n\nOptions are:\n  -changeMap string\n    \tName of a file defining the mapping from change kind to semantic version change\n  -nextVersion\n    \tPrint the version for the [Unreleased] section\n  -output string\n    \tOutput format, for complex result. One of: json|md (default \"json\")\n  -query string\n    \tA query to extract information out of the change log\n  -release\n    \tEnable release-mode validation\n  -releaseWithUnreleased\n    \tAllow [Unreleased] in release mode\n  -releaseWithoutUnreleased\n    \tDisallow [Unreleased] in release mode\n  -version\n    \tPrints clq version\n  -with-filename\n    \tAlways print filename headers with output lines\n"
+    "error": "flag provided but not defined: -unsupported\n\nUsage: clq { flags } <path to changelog.md>\n\nOptions are:\n  -changeMap string\n    \tName of a file defining the mapping from change kind to semantic version change\n  -nextVersion\n    \tPrint the version for the [Unreleased] section, or release[0]'s version if released (prefer -query next_version)\n  -output string\n    \tOutput format, for complex result. One of: json|md (default \"json\")\n  -query string\n    \tA query to extract information out of the change log\n  -release\n    \tEnable release-mode validation\n  -releaseWithUnreleased\n    \tAllow [Unreleased] in release mode\n  -releaseWithoutUnreleased\n    \tDisallow [Unreleased] in release mode\n  -version\n    \tPrints clq version\n  -with-filename\n    \tAlways print filename headers with output lines\n"
   },
   {
     "title": "cli -version",
