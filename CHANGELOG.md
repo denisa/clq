@@ -18,6 +18,12 @@ Categories, defined in [changemap.json](.github/clq/changemap.json):
   - `Fixed` for any bugfixes.
   - `Security` in case of vulnerabilities.
 
+## [Unreleased]
+
+### Fixed
+
+- Go Report Card has been sunset, removed the badge from the `README.md`
+
 ## [1.9.1] - 2026-12-12
 
 ### Fixed
