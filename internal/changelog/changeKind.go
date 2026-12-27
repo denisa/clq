@@ -44,7 +44,7 @@ func (ck *ChangeKind) IncrementFor(c ChangeMap) (semver.Identifier, string) {
 	increment := semver.Build
 	trigger := ""
 	for k := range c {
-		if val, ok := ck.changes[k]; ok && val.semver < increment {
+		if val, ok := ck.changes[k]; ok && (val.semver < increment || (val.semver == increment && k < trigger)) {
 			increment = val.semver
 			trigger = k
 		}
@@ -62,13 +62,17 @@ func (ck *ChangeKind) add(name string, increment semver.Identifier, emoji string
 }
 
 func (ck *ChangeKind) keysOf() string {
+	return strings.Join(ck.orderedKeys(), ", ")
+}
+
+// orderedKeys groups names by version impact, then alphabetizes each group.
+func (ck *ChangeKind) orderedKeys() []string {
 	var result []string
 	_ = semver.ForEach(func(i semver.Identifier) error {
 		result = append(result, ck.keysFor(i)...)
 		return nil
 	})
-	sort.Strings(result)
-	return strings.Join(result, ", ")
+	return result
 }
 
 func (ck *ChangeKind) keysFor(kind semver.Identifier) []string {
@@ -78,6 +82,7 @@ func (ck *ChangeKind) keysFor(kind semver.Identifier) []string {
 			result = append(result, k)
 		}
 	}
+	sort.Strings(result)
 	return result
 }
 

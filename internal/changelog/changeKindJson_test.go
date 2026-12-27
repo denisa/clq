@@ -13,10 +13,10 @@ func TestMarshal(t *testing.T) {
 	require.NoError(t, err)
 	require.JSONEq(t, `[
 		{"name":"Added", "increment":"major"},
+		{"name":"Removed", "increment":"major"},
 		{"name":"Changed", "increment":"minor"},
 		{"name":"Deprecated", "increment":"minor"},
 		{"name":"Fixed", "increment":"patch"},
-		{"name":"Removed", "increment":"major"},
 		{"name":"Security", "increment":"patch"}
 		]`, string(val))
 }
@@ -44,4 +44,24 @@ func TestUnmarshalIllegalArgument(t *testing.T) {
 		{"name":"Fixed", "increment":"Patch"}
 		]`), c)
 	require.Error(t, err)
+}
+
+func TestCanonicalKindOrder(t *testing.T) {
+	c := &ChangeKind{changes: make(changeKindToConfig)}
+	input := `[
+		{"name":"Alpha","increment":"patch"},
+		{"name":"Zulu","increment":"major"},
+		{"name":"Omega","increment":"major"},
+		{"name":"Beta","increment":"minor"}
+	]`
+	require.NoError(t, json.Unmarshal([]byte(input), c))
+	require.Equal(t, "Omega, Zulu, Beta, Alpha", c.keysOf())
+	result, err := json.Marshal(c)
+	require.NoError(t, err)
+	require.JSONEq(t, `[
+		{"name":"Omega","increment":"major"},
+		{"name":"Zulu","increment":"major"},
+		{"name":"Beta","increment":"minor"},
+		{"name":"Alpha","increment":"patch"}
+	]`, string(result))
 }

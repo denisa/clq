@@ -34,6 +34,7 @@ func TestIncrementFor(t *testing.T) {
 		{ChangeMap{"Added": true}, semver.Major, "Added"},
 		{ChangeMap{"Changed": true}, semver.Minor, "Changed"},
 		{ChangeMap{"Fixed": true}, semver.Patch, "Fixed"},
+		{ChangeMap{"Removed": true, "Added": true}, semver.Major, "Added"},
 		{ChangeMap{"Unknown": true}, semver.Build, ""},
 		{ChangeMap{}, semver.Build, ""},
 	}
