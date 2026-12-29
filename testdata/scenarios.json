@@ -49,7 +49,7 @@
   {
     "name": "heading_change_unknown_heading.md",
     "result": 1,
-    "error": "❗️ validation error: Unknown change heading \"Corrected\" is not one of [Added, Changed, Deprecated, Fixed, Removed, Security]\n"
+    "error": "❗️ validation error: Unknown change heading \"Corrected\" is not one of [Added, Removed, Changed, Deprecated, Fixed, Security]\n"
   },
   {
     "name": "heading_level_above_3.md",
