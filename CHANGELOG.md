@@ -18,6 +18,12 @@ Categories, defined in [changemap.json](.github/clq/changemap.json):
   - `Fixed` for any bugfixes.
   - `Security` in case of vulnerabilities.
 
+## [1.9.3] - 2026-12-29
+
+### Fixed
+
+- Bumps `github.com/yuin/goldmark` from 1.8.7 to 1.8.8
+
 ## [1.9.2] - 2026-12-28
 
 ### Fixed
