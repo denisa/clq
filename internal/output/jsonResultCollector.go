@@ -76,7 +76,11 @@ func (rc *jsonResultCollector) SetCollection() {
 }
 
 func (rc *jsonResultCollector) Set(value string) {
-	rc.results[len(rc.results)-1].value = value
+	if len(rc.results) == 0 {
+		rc.results = append(rc.results, jsonResult{value: value})
+	} else {
+		rc.results[len(rc.results)-1].value = value
+	}
 }
 
 func (rc *jsonResultCollector) SetField(name string, value string) {
