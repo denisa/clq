@@ -22,7 +22,10 @@ Categories, defined in [changemap.json](.github/clq/changemap.json):
 
 ### Added
 
-- New cli option `-validation feature|released|unreleased`.
+- New `-validation feature|released|unreleased` cli option and `clq.validation` frontmatter setting improve and
+  deprecate the cli option `-release`.
+  This validation is recommended before cutting a release or merging to main
+- The changelog can start with a frontmatter section (YAML, JSON) that supports clq and custom settings.
 
 ### Fixed
 

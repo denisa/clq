@@ -30,6 +30,55 @@ func TestEngineHasQuery(t *testing.T) {
 	require.True(t, queried.HasQuery())
 }
 
+func TestFrontMatterQueryUsesDynamicAttributes(t *testing.T) {
+	tests := []struct {
+		name     string
+		query    string
+		metadata map[string]any
+		expected string
+	}{
+		{
+			name:  "attribute not known to query schema",
+			query: "frontmatter.x.y",
+			metadata: map[string]any{
+				"x": map[string]any{"y": "value"},
+			},
+			expected: "value",
+		},
+		{
+			name:     "missing attribute",
+			query:    "frontmatter.x.y",
+			metadata: map[string]any{"x": map[string]any{}},
+		},
+		{
+			name:     "non-string attribute value",
+			query:    "frontmatter.x.y",
+			metadata: map[string]any{"x": map[string]any{"y": 42}},
+			expected: "42",
+		},
+		{
+			name:     "non-map intermediate attribute",
+			query:    "frontmatter.x.y",
+			metadata: map[string]any{"x": "value"},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			qe, err := newQueryEngine(tt.query, "json")
+			require.NoError(t, err)
+			require.True(t, qe.HasQuery())
+			qe.FrontMatter(tt.metadata)
+			require.Equal(t, tt.expected, qe.Result())
+		})
+	}
+}
+
+func TestFrontMatterQueryRequiresTwoAttributes(t *testing.T) {
+	_, err := newQueryEngine("frontmatter.x", "json")
+	require.EqualError(t, err, "frontmatter query requires at least two attributes")
+}
+
 func newQueryEngine(query string, formatName string) (*Engine, error) {
 	outputFormat, err := output.NewFormat(formatName)
 	if err != nil {

@@ -1,0 +1,70 @@
+package settings
+
+import (
+	"io"
+	"testing"
+
+	"github.com/denisa/clq/internal/changelog"
+	"github.com/stretchr/testify/require"
+)
+
+func TestParseDefaultsAndExplicitFlags(t *testing.T) {
+	options, err := Parse("clq", nil, io.Discard)
+	require.NoError(t, err)
+	require.Equal(t, "json", options.Format)
+	require.Equal(t, []string{"-"}, options.Documents)
+
+	defaultChangeKind, err := options.ChangeKind()
+	require.NoError(t, err)
+	document, err := options.Resolve(FrontMatter{}, defaultChangeKind)
+	require.NoError(t, err)
+	require.Same(t, defaultChangeKind, document.ChangeKind)
+	require.False(t, document.Release)
+	require.False(t, document.AllowUnreleased)
+
+	options, err = Parse("clq", []string{"-release=false", "-changeMap", ""}, io.Discard)
+	require.NoError(t, err)
+	frontMatter := FrontMatter{}
+	frontMatter.CLQ.Validation = "unreleased"
+	frontMatter.CLQ.ChangeMap = "invalid"
+	document, err = options.Resolve(frontMatter, defaultChangeKind)
+	require.NoError(t, err)
+	require.Same(t, defaultChangeKind, document.ChangeKind)
+	require.False(t, document.Release)
+	require.True(t, document.AllowUnreleased)
+}
+
+func TestResolveFrontMatterAndCLIValidationPrecedence(t *testing.T) {
+	defaultChangeKind, err := changelog.NewChangeKind("")
+	require.NoError(t, err)
+	frontMatter := FrontMatter{}
+	frontMatter.CLQ.Validation = "unreleased"
+	frontMatter.CLQ.ChangeMap = []any{map[string]any{"name": "Custom", "increment": "patch"}}
+
+	options, err := Parse("clq", nil, io.Discard)
+	require.NoError(t, err)
+	document, err := options.Resolve(frontMatter, defaultChangeKind)
+	require.NoError(t, err)
+	require.NotSame(t, defaultChangeKind, document.ChangeKind)
+	require.True(t, document.Release)
+	require.True(t, document.AllowUnreleased)
+
+	options, err = Parse("clq", []string{"-validation", "feature"}, io.Discard)
+	require.NoError(t, err)
+	require.NoError(t, options.Validate())
+	document, err = options.Resolve(frontMatter, defaultChangeKind)
+	require.NoError(t, err)
+	require.False(t, document.Release)
+	require.False(t, document.AllowUnreleased)
+}
+
+func TestResolveRejectsInvalidFrontMatterValidationEvenWhenOverridden(t *testing.T) {
+	options, err := Parse("clq", []string{"-validation", "feature"}, io.Discard)
+	require.NoError(t, err)
+	frontMatter := FrontMatter{}
+	frontMatter.CLQ.Validation = "invalid"
+	defaultChangeKind, err := options.ChangeKind()
+	require.NoError(t, err)
+	_, err = options.Resolve(frontMatter, defaultChangeKind)
+	require.ErrorContains(t, err, "invalid front matter: invalid validation mode")
+}

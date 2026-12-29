@@ -3,36 +3,24 @@ package main
 import (
 	"bytes"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"os"
 
-	"github.com/denisa/clq/internal/changelog"
 	"github.com/denisa/clq/internal/config"
 	"github.com/denisa/clq/internal/output"
 	"github.com/denisa/clq/internal/query"
+	"github.com/denisa/clq/internal/settings"
 	"github.com/denisa/clq/internal/validator"
 	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/renderer"
 	"github.com/yuin/goldmark/text"
 	"github.com/yuin/goldmark/util"
+	"go.abhg.dev/goldmark/frontmatter"
 )
 
 var version string
-
-func validationMode(mode string) (release, allowUnreleased bool, err error) {
-	switch mode {
-	case "feature":
-		return false, false, nil
-	case "released":
-		return true, false, nil
-	case "unreleased":
-		return true, true, nil
-	default:
-		return false, false, fmt.Errorf("invalid validation mode %q (one of: feature, released, unreleased)", mode)
-	}
-}
 
 type Clq struct {
 	stdin          io.Reader
@@ -47,46 +35,24 @@ func main() {
 }
 
 func (clq *Clq) entryPoint(name string, arguments ...string) int {
-	options := flag.NewFlagSet(name, flag.ContinueOnError)
-	options.SetOutput(clq.stderr)
-	options.Usage = func() {
-		_, _ = fmt.Fprintf(options.Output(), "\nUsage: %s { flags } <path to changelog.md>\n\nOptions are:\n", options.Name())
-		options.PrintDefaults()
+	options, err := settings.Parse(name, arguments, clq.stderr)
+	if err != nil {
+		return 2
 	}
-	var changeMap = options.String("changeMap", "", "Name of a file defining the mapping from change kind to semantic version change")
-	var formatName = options.String("output", "json", "Output format, for complex result. One of: json|md")
-	var queryString = options.String("query", "", "A query to extract information out of the change log")
-	var release = options.Bool("release", false, "Enable release-mode validation")
-	var nextVersion = options.Bool("nextVersion", false, "Print the version for the [Unreleased] section")
-	var validation = options.String("validation", "", "Validation mode. One of: feature|released|unreleased")
-	var showVersion = options.Bool("version", false, "Prints clq version")
-	options.BoolVar(&clq.verbose, "with-filename", false, "Always print filename headers with output lines")
-
-	if options.Parse(arguments) != nil {
+	if err := options.Validate(); err != nil {
+		clq.error("", err)
 		return 2
 	}
 
-	cliFlags := make(map[string]bool)
-	options.Visit(func(f *flag.Flag) { cliFlags[f.Name] = true })
-	if cliFlags["validation"] {
-		if _, _, err := validationMode(*validation); err != nil {
-			clq.error("", err)
-			return 2
-		}
-	}
-
-	if *showVersion {
+	if options.ShowVersion {
 		_, _ = fmt.Fprintf(clq.stdout, "clq %v\n", version)
 		return 0
 	}
 
-	if options.NArg() == 0 {
-		clq.documents = []string{"-"}
-	} else {
-		clq.documents = options.Args()
-	}
+	clq.verbose = options.WithFilename
+	clq.documents = options.Documents
 
-	changeKind, err := changelog.NewChangeKind(*changeMap)
+	changeKind, err := options.ChangeKind()
 	if err != nil {
 		clq.error("", err)
 		return 2
@@ -94,17 +60,18 @@ func (clq *Clq) entryPoint(name string, arguments ...string) int {
 
 	var hasError bool
 	for _, document := range clq.documents {
-		outputFormat, err := output.NewFormat(*formatName)
+		outputFormat, err := output.NewFormat(options.Format)
 		if err != nil {
+			clq.error("", err)
+			return 2
+		}
+		if _, err := query.NewEngine(options.Query, outputFormat); err != nil {
 			clq.error("", err)
 			return 2
 		}
 
-		queryEngine, err := query.NewEngine(*queryString, outputFormat)
-		if err != nil {
-			clq.error("", err)
-			return 2
-		}
+		md := goldmark.New(goldmark.WithExtensions(&frontmatter.Extender{}))
+
 		source, err := clq.readInput(document)
 		if err != nil {
 			clq.error(document, err)
@@ -112,17 +79,30 @@ func (clq *Clq) entryPoint(name string, arguments ...string) int {
 			continue
 		}
 
-		reader := text.NewReader(source)
-		doc := goldmark.DefaultParser().Parse(reader)
-
-		documentRelease := *release
-		allowUnreleased := false
-		if cliFlags["validation"] {
-			documentRelease, allowUnreleased, _ = validationMode(*validation)
-		} else if cliFlags["release"] {
-			documentRelease = *release
+		ctx := parser.NewContext()
+		doc := md.Parser().Parse(text.NewReader(source), parser.WithContext(ctx))
+		var frontMatter settings.FrontMatter
+		var metadata map[string]any
+		if data := frontmatter.Get(ctx); data != nil {
+			frontMatter, metadata, err = settings.DecodeFrontMatter(data)
+			if err != nil {
+				clq.error(document, err)
+				hasError = true
+				continue
+			}
 		}
-		validatorOpts := []config.Option{config.WithRelease(documentRelease), config.WithAllowUnreleased(allowUnreleased), config.WithChangeKind(changeKind)}
+
+		documentSettings, err := options.Resolve(frontMatter, changeKind)
+		if err != nil {
+			clq.error(document, err)
+			hasError = true
+			continue
+		}
+
+		queryEngine, _ := query.NewEngine(options.Query, outputFormat)
+		queryEngine.FrontMatter(metadata)
+
+		validatorOpts := []config.Option{config.WithRelease(documentSettings.Release), config.WithAllowUnreleased(documentSettings.AllowUnreleased), config.WithChangeKind(documentSettings.ChangeKind)}
 		if queryEngine.HasQuery() {
 			validatorOpts = append(validatorOpts, config.WithListener(queryEngine))
 		}
@@ -139,7 +119,7 @@ func (clq *Clq) entryPoint(name string, arguments ...string) int {
 			hasError = true
 			continue
 		}
-		if *nextVersion {
+		if options.NextVersion {
 			if !validation.FirstReleaseIsUnreleased() {
 				clq.error(document, fmt.Errorf("validation error: -nextVersion requires release[0] to be [Unreleased]"))
 				hasError = true
