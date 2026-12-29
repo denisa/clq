@@ -47,11 +47,41 @@ Example:
   validates the file.
 - `clq -release CHANGELOG.md`  
   validates the file and by default requires the most recent release to be neither *[Unreleased]*
-  nor *[YANKED]*. This validation is recommended before cutting a release or merging to main.
+  nor *[YANKED]*.  Document settings may allow *[Unreleased]*.
+  This validation is recommended before cutting a release or merging to main.
 - `clq -query releases[0].version CHANGELOG.md`  
   validates the complete changelog and returns the version of the most recent release.
 - `clq -nextVersion CHANGELOG.md`
   validates the complete changelog and prints the version implied by the `[Unreleased]` changes and the most recent released version.
+
+### Document settings
+
+A changelog may begin with YAML or TOML front matter. The following YAML example
+sets defaults for this document:
+
+```yaml
+---
+clq:
+  changeMap:
+    - name: Custom
+      increment: patch
+  validation: unreleased
+  output: md
+---
+```
+
+`clq.changeMap` accepts a structured list of mappings; an explicit `-changeMap` takes precedence.
+
+`clq.validation` defaults to `feature`. `released` validates release mode without `[Unreleased]`,
+and `unreleased` validates release mode with optional `[Unreleased]`. The `-validation` command-line
+option overrides the document setting.
+
+`clq.output` defaults to `json` and is overridden by `-output`. Settings apply independently to each input document.
+
+Front matter can also be queried from the command line, for example `-query frontmatter.clq.output` returns
+the configured output format, or an empty result if the attribute is not defined.
+
+Front matter can contain any custom attribute and these values can be queried.
 
 ### Execution with Docker
 
@@ -77,25 +107,28 @@ This image, larger, is for use by the [clq-action](https://github.com/denisa/clq
 ## Grammar for supported Changelog
 
 ```text
-CHANGELOG       = INTRODUCTION, RELEASES;
-INTRODUCTION    = TITLE, { ? markdown paragraph ? };
-TITLE           = "# ", ? inline content ?, LINE-ENDING;
-RELEASES        = [ UNRELEASED ], { RELEASED };
-UNRELEASED      = UNRELEASED-HEAD, { CHANGES };
-RELEASED        = RELEASED-HEAD, { CHANGES };
-UNRELEASED-HEAD = "## [Unreleased]", LINE-ENDING;
-RELEASED-HEAD   = "## [", SEMVER, "] - ", ISO-DATE, [ " [YANKED]" ], [ LABEL ], LINE-ENDING;
-LABEL           = ? inline content, but not "[YANKED]" ?
-CHANGES         = CHANGE-KIND, { CHANGE-DESC };
-CHANGE-KIND     = "### ", ( "Added" | "Changed" | "Deprecated" | "Removed" | "Fixed" | "Security" ), LINE-ENDING;
-CHANGE-DESC     = "- ", ? inline content ?, LINE-ENDING;
-SEMVER          = ? see https://semver.org ?;
-ISO-DATE        = YEAR, "-", MONTH, "-" DAY;
-YEAR            = DIGIT, DIGIT, DIGIT, DIGIT;
-MONTH           = DIGIT, DIGIT;
-DAY             = DIGIT, DIGIT;
-LINE-ENDING     = "U+000A" | "U+000D" | "U+000DU+000A";
-DIGIT           = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
+CHANGELOG         = [ FRONTMATTER ] INTRODUCTION, RELEASES;
+FRONTMATTER       = FRONTMATTER-YAML | FRONTMATTER-TOML;
+FRONTMATTER-YAML  = "---", LINE-ENDING, { ? yaml content ? }, "---", LINE-ENDING;
+FRONTMATTER-TOML  = "+++", LINE-ENDING, { ? toml content ? }, "+++", LINE-ENDING;
+INTRODUCTION      = TITLE, { ? markdown paragraph ? };
+TITLE             = "# ", ? inline content ?, LINE-ENDING;
+RELEASES          = [ UNRELEASED ], { RELEASED };
+UNRELEASED        = UNRELEASED-HEAD, { CHANGES };
+RELEASED          = RELEASED-HEAD, { CHANGES };
+UNRELEASED-HEAD   = "## [Unreleased]", LINE-ENDING;
+RELEASED-HEAD     = "## [", SEMVER, "] - ", ISO-DATE, [ " [YANKED]" ], [ LABEL ], LINE-ENDING;
+LABEL             = ? inline content, but not "[YANKED]" ?
+CHANGES           = CHANGE-KIND, { CHANGE-DESC };
+CHANGE-KIND       = "### ", ( "Added" | "Changed" | "Deprecated" | "Removed" | "Fixed" | "Security" ), LINE-ENDING;
+CHANGE-DESC       = "- ", ? inline content ?, LINE-ENDING;
+SEMVER            = ? see https://semver.org ?;
+ISO-DATE          = YEAR, "-", MONTH, "-" DAY;
+YEAR              = DIGIT, DIGIT, DIGIT, DIGIT;
+MONTH             = DIGIT, DIGIT;
+DAY               = DIGIT, DIGIT;
+LINE-ENDING       = "U+000A" | "U+000D" | "U+000DU+000A";
+DIGIT             = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
 ```
 
 Note:
@@ -271,9 +304,15 @@ For the sample changelog
 
 #### changelog
 
+- *frontmatter* the optional frontmatter of the changelog.
 - *releases[]* all the releases defined in the changelog.  
   releases can be indexed, starting at 0, to access a single release.
 - *title* the title of the changelog
+
+#### frontmatter
+
+Any attribute defined in the frontmatter can be queried, for example `frontmatter.clq.output`
+returns the configured output format, or an empty result if the attribute is not defined.
 
 #### release
 

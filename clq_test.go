@@ -99,10 +99,55 @@ func TestScenarios(t *testing.T) {
 	}
 }
 
+func TestFrontMatterSettings(t *testing.T) {
+	const body = "# Change log\n## [Unreleased]\n### Fixed\n- fix\n"
+	const customBody = "# Change log\n## [Unreleased]\n### Custom\n- fix\n"
+	const customMap = `[{"name":"Custom","increment":"patch"}]`
+	tests := []struct {
+		name, input, output, errorContains string
+		args                               []string
+		code                               int
+	}{
+		{name: "json string map rejected", input: "---\nclq:\n  changeMap: '" + customMap + "'\n---\n" + customBody, code: 1, errorContains: "invalid front matter change map"},
+		{name: "structured yaml map", input: "---\nclq:\n  changeMap:\n    - name: Fixed\n      increment: patch\n    - name: Added\n      increment: minor\n---\n# Change log\n## [Unreleased]\n### Added\n- feature\n## [1.0.0] - 2020-06-20\n### Fixed\n- fix\n", args: []string{"-nextVersion"}, output: "1.1.0\n"},
+		{name: "structured yaml map cli override", input: "---\nclq:\n  changeMap:\n    - name: Custom\n      increment: major\n---\n# Change log\n## [Unreleased]\n### Fixed\n- feature\n## [1.0.0] - 2020-06-20\n### Fixed\n- fix\n", args: []string{"-changeMap", "internal/changelog/testdata/patch_only.json", "-nextVersion"}, output: "1.0.1\n"},
+		{name: "toml settings", input: "+++\n[clq]\nchangeMap = [{ name = 'Custom', increment = 'patch' }]\nvalidation = 'unreleased'\n+++\n" + customBody, args: []string{"-release", "-output", "md", "-query", "releases[0].changes[]/"}, output: "### Custom\n- fix\n"},
+		{name: "toml json string map rejected", input: "+++\n[clq]\nchangeMap = '" + customMap + "'\n+++\n" + customBody, code: 1, errorContains: "invalid front matter change map"},
+		{name: "explicit map overrides invalid content", input: "---\nclq:\n  changeMap: invalid\n---\n" + body, args: []string{"-changeMap", "internal/changelog/testdata/patch_only.json"}},
+		{name: "explicit empty map uses default", input: "---\nclq:\n  changeMap: invalid\n---\n" + body, args: []string{"-changeMap", ""}},
+		{name: "embedded map replaces default", input: "---\nclq:\n  changeMap:\n    - name: Custom\n      increment: patch\n---\n" + body, code: 1, errorContains: "Unknown change heading"},
+		{name: "invalid map", input: "---\nclq:\n  changeMap: invalid\n---\n" + body, code: 1, errorContains: "invalid front matter change map"},
+		{name: "null map entry", input: "---\nclq:\n  changeMap: [null]\n---\n" + body, code: 1, errorContains: "invalid null change kind"},
+		{name: "invalid yaml", input: "---\nclq:\n  validation:\n   -\n---\n" + body, code: 1, errorContains: "invalid front matter"},
+		{name: "invalid type", input: "---\nclq:\n  validation: not-a-mode\n---\n" + body, code: 1, errorContains: "invalid front matter"},
+		{name: "release allowed", input: "---\nclq:\n  validation: unreleased\n---\n" + body, args: []string{"-release"}},
+		{name: "release denied", input: "---\nclq:\n  validation: released\n---\n" + body, args: []string{"-release"}, code: 1, errorContains: "not supported in release mode"},
+		{name: "release still checks duplicates", input: "---\nclq:\n  validation: unreleased\n---\n" + body + "## [Unreleased]\n### Fixed\n- other\n", args: []string{"-release"}, code: 1, errorContains: "Multiple \"[Unreleased]\""},
+		{name: "dynamic front matter query", input: "---\nclq:\n  custom:\n    arbitrary: value\n---\n" + body, args: []string{"-query", "frontmatter.clq.custom.arbitrary"}, output: "value\n"},
+		{name: "custom front matter query", input: "---\ncustom:\n    arbitrary: value\n---\n" + body, args: []string{"-query", "frontmatter.custom.arbitrary"}, output: "value\n"},
+		{name: "missing front matter query", input: "---\nclq:\n  custom: {}\n---\n" + body, args: []string{"-query", "frontmatter.clq.custom.arbitrary"}, output: ""},
+		{name: "front matter setting query", input: "---\nclq:\n  validation: unreleased\n---\n" + body, args: []string{"-query", "frontmatter.clq.validation"}, output: "unreleased\n"},
+		{name: "unrelated metadata", input: "---\ntitle: example\n---\n" + body},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr strings.Builder
+			clq := &Clq{stdin: strings.NewReader(tt.input), stdout: &stdout, stderr: &stderr}
+			require.Equal(t, tt.code, clq.entryPoint("clq", tt.args...))
+			require.Equal(t, tt.output, stdout.String())
+			if tt.errorContains == "" {
+				require.Empty(t, stderr.String())
+			} else {
+				require.Contains(t, stderr.String(), tt.errorContains)
+			}
+		})
+	}
+}
+
 func TestValidationOptions(t *testing.T) {
 	const body = "# Change log\n## [Unreleased]\n### Fixed\n- fix\n"
-	const allow = "---\nclq:\n  releaseWithUnreleased: true\n---\n"
-	const deny = "---\nclq:\n  releaseWithUnreleased: false\n---\n"
+	const allow = "---\nclq:\n  validation: unreleased\n---\n"
+	const deny = "---\nclq:\n  validation: released\n---\n"
 	tests := []struct {
 		name, input, errorContains string
 		args                       []string
@@ -112,8 +157,15 @@ func TestValidationOptions(t *testing.T) {
 		{name: "validation released", input: body, args: []string{"-validation", "released"}, code: 1, errorContains: "not supported in release mode"},
 		{name: "validation unreleased", input: body, args: []string{"-validation", "unreleased"}},
 		{name: "validation invalid", input: body, args: []string{"-validation", "invalid"}, code: 2, errorContains: "invalid validation mode"},
+		{name: "front matter validation feature", input: "---\nclq:\n  validation: feature\n---\n" + body},
+		{name: "front matter validation released", input: "---\nclq:\n  validation: released\n---\n" + body, code: 1, errorContains: "not supported in release mode"},
+		{name: "front matter validation unreleased", input: "---\nclq:\n  validation: unreleased\n---\n" + body},
+		{name: "front matter validation invalid", input: "---\nclq:\n  validation: invalid\n---\n" + body, code: 1, errorContains: "invalid validation mode"},
+		{name: "validation cli overrides front matter", input: "---\nclq:\n  validation: released\n---\n" + body, args: []string{"-validation", "unreleased"}},
 		{name: "default feature allows", input: body, args: []string{}},
 		{name: "default release denies", input: body, args: []string{"-release"}, code: 1, errorContains: "not supported in release mode"},
+		{name: "front matter allows", input: allow + body, args: []string{"-release"}},
+		{name: "front matter denies", input: deny + body, args: []string{"-release"}, code: 1, errorContains: "not supported in release mode"},
 		{name: "still rejects duplicates", input: body + "## [Unreleased]\n### Fixed\n- other\n", args: []string{"-validation", "unreleased"}, code: 1, errorContains: "Multiple \"[Unreleased]\""},
 		{name: "still rejects late unreleased", input: "# Change log\n## [1.0.0] - 2020-06-20\n### Fixed\n- fix\n## [Unreleased]\n### Fixed\n- other\n", args: []string{"-validation", "unreleased"}, code: 1, errorContains: "must come before any release"},
 	}
@@ -127,6 +179,38 @@ func TestValidationOptions(t *testing.T) {
 				require.Empty(t, stderr.String())
 			} else {
 				require.Contains(t, stderr.String(), tt.errorContains)
+			}
+		})
+	}
+}
+
+func TestValidationOptionMultipleDocuments(t *testing.T) {
+	dir := t.TempDir()
+	first := filepath.Join(dir, "first.md")
+	second := filepath.Join(dir, "second.md")
+	body := "# Change log\n## [Unreleased]\n### Fixed\n- fix\n"
+	require.NoError(t, os.WriteFile(first, []byte("---\nclq:\n  validation: unreleased\n---\n"+body), 0600))
+	require.NoError(t, os.WriteFile(second, []byte("---\nclq:\n  validation: feature\n---\n"+body), 0600))
+
+	for _, tt := range []struct {
+		name, mode string
+		code       int
+		errors     bool
+	}{
+		{name: "released all", mode: "released", code: 1, errors: true},
+		{name: "unreleased all", mode: "unreleased"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var stdout, stderr strings.Builder
+			clq := &Clq{stdout: &stdout, stderr: &stderr}
+			require.Equal(t, tt.code, clq.entryPoint("clq", "-validation", tt.mode, first, second))
+			require.Empty(t, stdout.String())
+			if tt.errors {
+				require.Contains(t, stderr.String(), first)
+				require.Contains(t, stderr.String(), second)
+				require.Equal(t, 2, strings.Count(stderr.String(), "not supported in release mode"))
+			} else {
+				require.Empty(t, stderr.String())
 			}
 		})
 	}
