@@ -18,6 +18,13 @@ Categories, defined in [changemap.json](.github/clq/changemap.json):
   - `Fixed` for any bugfixes.
   - `Security` in case of vulnerabilities.
 
+## [1.9.4] - 2026-12-29
+
+### Fixed
+
+- Report a release that is newer, by version and by date, than the one listed before it as a newer release,
+  instead of saying that it should be older.
+
 ## [1.9.3] - 2026-12-29
 
 ### Fixed

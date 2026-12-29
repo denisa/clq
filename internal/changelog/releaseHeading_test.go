@@ -237,6 +237,52 @@ func TestReleaseOrderingMixedUp(t *testing.T) {
 	assertions.Error(r1.IsNewerThan(r2))
 }
 
+func TestReleaseOrderingErrorMessage(t *testing.T) {
+	testcases := []struct {
+		name     string
+		first    string
+		second   string
+		expected string
+	}{
+		{
+			"older version and date first",
+			"[0.5.1] - 2025-08-14",
+			"[0.6.0] - 2025-08-25",
+			`validation error: release "[0.6.0] - 2025-08-25" is a newer release than "[0.5.1] - 2025-08-14"`,
+		},
+		{
+			"older date first",
+			"[0.6.0] - 2025-08-14",
+			"[0.5.1] - 2025-08-25",
+			`validation error: release "[0.5.1] - 2025-08-25" should be older than "[0.6.0] - 2025-08-14"`,
+		},
+		{
+			"older version first",
+			"[0.5.1] - 2025-08-25",
+			"[0.6.0] - 2025-08-14",
+			`validation error: release "[0.6.0] - 2025-08-14" should sort before "[0.5.1] - 2025-08-25"`,
+		},
+		{
+			"same version, older date first",
+			"[0.6.0] - 2025-08-14",
+			"[0.6.0] - 2025-08-25",
+			`validation error: release "[0.6.0] - 2025-08-25" should be older than "[0.6.0] - 2025-08-14"`,
+		},
+	}
+	for _, testcase := range testcases {
+		t.Run(testcase.name, func(t *testing.T) {
+			ck, _ := NewChangeKind("")
+			hf := NewHeadingFactory(ck)
+			h, _ := hf.newRelease(testcase.first)
+			first, _ := h.(Release)
+			h, _ = hf.newRelease(testcase.second)
+			second, _ := h.(Release)
+
+			require.EqualError(t, first.IsNewerThan(second), testcase.expected)
+		})
+	}
+}
+
 func TestNextRelease(t *testing.T) {
 	testcases := []struct {
 		semverIdentifier semverConstants.Identifier
