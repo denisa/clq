@@ -6,7 +6,6 @@
 
 [![ci](https://github.com/denisa/clq/actions/workflows/ci.yaml/badge.svg?branch=main)](https://github.com/denisa/clq/actions/workflows/ci.yaml?query=branch%3Amain)
 [![coverage status](https://coveralls.io/repos/github/denisa/clq/badge.svg?branch=main)](https://coveralls.io/github/denisa/clq?branch=main)
-[![Go Report Card](https://goreportcard.com/badge/github.com/denisa/clq)](https://goreportcard.com/report/github.com/denisa/clq)
 [![Super-Linter](https://github.com/denisa/clq/actions/workflows/linter.yaml/badge.svg)](https://github.com/denisa/clq/actions/workflows/linter.yaml)
 
 ## usage
