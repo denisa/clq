@@ -16,6 +16,13 @@ func newEngine(t *testing.T, query string) *Engine {
 	return qe
 }
 
+func result(t *testing.T, qe *Engine) string {
+	t.Helper()
+	value, err := qe.Result()
+	require.NoError(t, err)
+	return value
+}
+
 func TestQueryUsesDynamicAttributes(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -59,7 +66,7 @@ func TestQueryUsesDynamicAttributes(t *testing.T) {
 			qe := newEngine(t, tt.query)
 			require.True(t, qe.HasQuery())
 			qe.Evaluate(tt.metadata)
-			require.Equal(t, tt.expected, qe.Result())
+			require.Equal(t, tt.expected, result(t, qe))
 		})
 	}
 }
@@ -162,6 +169,18 @@ func TestQuerySupportsCollectionSelectors(t *testing.T) {
 			expected: "[]",
 		},
 		{
+			name: "wildcard projection skips nil and missing values in order",
+			metadata: map[string]any{"items": []any{
+				nil,
+				map[string]any{"name": "first"},
+				nil,
+				map[string]any{},
+				map[string]any{"name": "second"},
+			}},
+			query:    "frontmatter.items[].name",
+			expected: `["first","second"]`,
+		},
+		{
 			name:     "markdown wildcard projection",
 			metadata: map[string]any{"items": []any{"first", "second"}},
 			query:    "frontmatter.items[]",
@@ -181,7 +200,7 @@ func TestQuerySupportsCollectionSelectors(t *testing.T) {
 			qe, err := NewEngine(tt.query, format)
 			require.NoError(t, err)
 			qe.Evaluate(tt.metadata)
-			require.Equal(t, tt.expected, qe.Result())
+			require.Equal(t, tt.expected, result(t, qe))
 		})
 	}
 }
@@ -225,7 +244,7 @@ func TestRecursiveFrontMatterQueries(t *testing.T) {
 			require.NoError(t, err)
 			require.True(t, qe.HasQuery())
 			qe.Evaluate(tt.metadata)
-			require.Equal(t, tt.expected, qe.Result())
+			require.Equal(t, tt.expected, result(t, qe))
 		})
 	}
 }
@@ -257,7 +276,7 @@ func TestEmptyQuery(t *testing.T) {
 	qe := newEngine(t, "")
 	require.False(t, qe.HasQuery())
 	qe.Evaluate(map[string]any{"x": map[string]any{"y": "value"}})
-	require.Empty(t, qe.Result())
+	require.Empty(t, result(t, qe))
 }
 
 func TestQueryRequiresOneAttributes(t *testing.T) {
@@ -265,4 +284,13 @@ func TestQueryRequiresOneAttributes(t *testing.T) {
 	require.NoError(t, err)
 	_, err = NewEngine("frontmatter.", outputFormat)
 	require.EqualError(t, err, "frontmatter query requires at least one attribute")
+}
+
+func TestResultPropagatesSerializationErrors(t *testing.T) {
+	qe := newEngine(t, "frontmatter.value")
+	qe.Evaluate(map[string]any{"value": map[string]any{"unsupported": make(chan int)}})
+
+	result, err := qe.Result()
+	require.Empty(t, result)
+	require.ErrorContains(t, err, "json: unsupported type: chan int")
 }

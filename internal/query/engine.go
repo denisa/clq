@@ -22,8 +22,8 @@ type Engine interface {
 	// HasQuery is true if the Engine was constructed with a non-empty query.
 	// An Engine with an empty query is a no-op and can be skipped.
 	HasQuery() bool
-	// Result returns the result of the query evaluation.
-	Result() string
+	// Result returns the result of the query evaluation or a serialization error.
+	Result() (string, error)
 }
 
 // NewEngine parses the query and constructs a new dedicated query engine.

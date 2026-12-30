@@ -167,6 +167,6 @@ func collectionValues(value any) ([]any, bool) {
 func (qe *Engine) HasQuery() bool { return qe.root || len(qe.queries) > 0 }
 
 // Result returns the result of the query evaluation.
-func (qe *Engine) Result() string {
+func (qe *Engine) Result() (string, error) {
 	return qe.output.Result()
 }

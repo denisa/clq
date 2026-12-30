@@ -10,9 +10,15 @@
 
 ## usage
 
-clq always validates the complete changelog, stopping at its first error.
+clq is a changelog validation and query tool that enforces the [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
+conventions, with a few enhancements: amongst them, limited frontmatter customization and release labeling.
+
+In normal use, clq validates the complete changelog, stopping at its first error.
 If a query is given, clq then queries the changelog and returns the query result.
-clq handles standard input — when no arguments are present or an argument is "-" — or any number of files.
+If the query targets the frontmatter block, the query is evaluated against the frontmatter metadata
+and the changelog content is ignored.
+
+clq handles standard input — when no arguments are present or an argument is `-` — or any number of files.
 
 clq exits with a status of 0 if all files are valid, and with a non-zero status
 if any file fails to validate. It writes to standard output the result of the query if a query was given.
@@ -36,7 +42,7 @@ Options are:
   -release
       Enable release-mode validation
   -validation mode
-      Set validation mode: `feature` (default), `released`, or `unreleased`
+      Set release validation mode: `released` or `unreleased` (requires `-release`)
   -with-filename
       Always print filename headers with output lines
 ```
@@ -47,12 +53,13 @@ Example:
   validates the file.
 - `clq -release CHANGELOG.md`  
   validates the file and by default requires the most recent release to be neither *[Unreleased]*
-  nor *[YANKED]*.  Document settings may allow *[Unreleased]*.
+  nor *[YANKED]*. Use `-validation unreleased` or a document setting to allow *[Unreleased]*.
   This validation is recommended before cutting a release or merging to main.
 - `clq -query releases[0].version CHANGELOG.md`  
   validates the complete changelog and returns the version of the most recent release.
 - `clq -query next_version CHANGELOG.md`
-  validates the complete changelog and prints the version implied by the `[Unreleased]` changes and the most recent released version; if release[0] is not `[Unreleased]`, prints its version. `-nextVersion` is the older equivalent.
+  validates the complete changelog and prints the version implied by the `[Unreleased]` changes and the most recent
+  released version; if release[0] is not `[Unreleased]`, prints its version. `-nextVersion` is the older equivalent.
 
 ### Document settings
 
@@ -71,9 +78,10 @@ clq:
 
 `clq.changeMap` accepts a structured list of mappings; an explicit `-changeMap` takes precedence.
 
-`clq.validation` defaults to `feature`. `released` validates release mode without `[Unreleased]`,
-and `unreleased` validates release mode with optional `[Unreleased]`. The `-validation` command-line
-option overrides the document setting.
+`clq.validation` accepts `released` or `unreleased` and only applies when `-release` is specified.
+The default is `released`, which rejects `[Unreleased]`; `unreleased` allows it.
+The `-validation` command-line option overrides the document setting, but does not enable release
+validation by itself.
 
 Front matter can also be queried from the command line, for example `-query frontmatter.clq.validation` returns
 the configured validation mode, or an empty result if the attribute is not defined.
@@ -242,9 +250,12 @@ JSON file. The example extend on the previous one and define emoji for each chan
 
 ## Experimental Extension to the standard
 
-It is possible to use the change map file to define other change kinds, be they translation of the standard one, or new ones.
-It is also possible to assign change kinds to the 'build' SemVer though those cannot be the single contribution of a release, as they would not increment the release number.
-Please see [a French translation](docs/changemap/changedIsMajorWithEmoji_fr.json) and [using build for documentation](docs/changemap/withDocumentation.json).
+It is possible to use the change map file to define other change kinds, be they translation of the standard one, or new
+ones.
+It is also possible to assign change kinds to the 'build' SemVer though those cannot be the single contribution of a
+release, as they would not increment the release number.
+Please see [a French translation](docs/changemap/changedIsMajorWithEmoji_fr.json)
+and [using build for documentation](docs/changemap/withDocumentation.json).
 
 ## Query Expression Language
 
