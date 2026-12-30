@@ -66,7 +66,6 @@ clq:
     - name: Custom
       increment: patch
   validation: unreleased
-  output: md
 ---
 ```
 
@@ -309,8 +308,7 @@ For the sample changelog
 
 #### frontmatter
 
-Any attribute defined in the frontmatter can be queried, for example `frontmatter.clq.output`
-returns the configured output format, or an empty result if the attribute is not defined.
+Any attribute defined in the frontmatter can be queried.
 
 Collection attributes support indexed access and wildcard projections. For example,
 `frontmatter.clq.changeMap[0].name` returns the first entry's name, while
