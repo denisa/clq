@@ -13,10 +13,14 @@ import (
 type mdResultCollector struct {
 	result strings.Builder
 	prefix string
+	err    error
 }
 
-func (rc *mdResultCollector) Result() string {
-	return strings.TrimSuffix(rc.result.String(), "\n")
+func (rc *mdResultCollector) Result() (string, error) {
+	if rc.err != nil {
+		return "", rc.err
+	}
+	return strings.TrimSuffix(rc.result.String(), "\n"), nil
 }
 
 func (rc *mdResultCollector) Open(heading changelog.Heading) {
@@ -48,14 +52,24 @@ func (rc *mdResultCollector) Set(value string) {
 func (rc *mdResultCollector) SetValue(value any) {
 	if items, ok := collectionValues(value); ok {
 		for _, item := range items {
+			text, err := valueString(item)
+			if err != nil {
+				rc.err = fmt.Errorf("marshal query result: %w", err)
+				return
+			}
 			rc.result.WriteString("- ")
-			rc.result.WriteString(valueString(item))
+			rc.result.WriteString(text)
 			rc.result.WriteString("\n")
 		}
 		rc.prefix = ""
 		return
 	}
-	rc.Set(valueString(value))
+	text, err := valueString(value)
+	if err != nil {
+		rc.err = fmt.Errorf("marshal query result: %w", err)
+		return
+	}
+	rc.Set(text)
 }
 
 func collectionValues(value any) ([]any, bool) {
@@ -70,21 +84,22 @@ func collectionValues(value any) ([]any, bool) {
 	return items, true
 }
 
-func valueString(value any) string {
+func valueString(value any) (string, error) {
 	if text, ok := value.(string); ok {
-		return text
+		return text, nil
 	}
 	if value == nil {
-		return "null"
+		return "null", nil
 	}
 	reflected := reflect.ValueOf(value)
 	if reflected.Kind() == reflect.Map || reflected.Kind() == reflect.Slice || reflected.Kind() == reflect.Array {
 		encoded, err := json.Marshal(value)
-		if err == nil {
-			return string(encoded)
+		if err != nil {
+			return "", err
 		}
+		return string(encoded), nil
 	}
-	return fmt.Sprint(value)
+	return fmt.Sprint(value), nil
 }
 
 func (rc *mdResultCollector) SetField(name string, value string) {

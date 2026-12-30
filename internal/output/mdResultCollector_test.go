@@ -1,7 +1,6 @@
 package output
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 
@@ -10,27 +9,27 @@ import (
 )
 
 func TestMdNoOutputDefined(t *testing.T) {
-	require.Equal(t, "", formatNoOutputDefined("md"))
+	require.Equal(t, "", formatNoOutputDefined(t, "md"))
 }
 
 func TestMdIntroductionHeading(t *testing.T) {
-	require.Equal(t, "# Changelog", formatIntroductionHeading("md"))
+	require.Equal(t, "# Changelog", formatIntroductionHeading(t, "md"))
 }
 
 func TestMdReleaseHeading(t *testing.T) {
-	require.Equal(t, "## [1.2.3] - 2020-05-16", formatReleaseHeading("md"))
+	require.Equal(t, "## [1.2.3] - 2020-05-16", formatReleaseHeading(t, "md"))
 }
 
 func TestMdChangeHeading(t *testing.T) {
-	require.Equal(t, "### Added", formatChangeHeading("md"))
+	require.Equal(t, "### Added", formatChangeHeading(t, "md"))
 }
 
 func TestMdChangeDescription(t *testing.T) {
-	require.Equal(t, "- foo", formatChangeDescription("md"))
+	require.Equal(t, "- foo", formatChangeDescription(t, "md"))
 }
 
 func TestMdLoneArray(t *testing.T) {
-	require.Equal(t, "- foo\n- bar", formatLoneArray("md"))
+	require.Equal(t, "- foo\n- bar", formatLoneArray(t, "md"))
 }
 
 func TestMdResultCollector(t *testing.T) {
@@ -42,21 +41,21 @@ func TestMdResultCollector(t *testing.T) {
 	collector := &mdResultCollector{}
 	collector.Open(heading)
 	collector.Set("Changelog")
-	require.Equal(t, "# Changelog", collector.Result())
+	require.Equal(t, "# Changelog", mustResult(t, collector))
 
 	collector.Open(heading)
 	collector.SetValue([]string{"first", "second"})
-	require.Equal(t, "# Changelog\n- first\n- second", collector.Result())
+	require.Equal(t, "# Changelog\n- first\n- second", mustResult(t, collector))
 
 	collector.SetValue([]any{map[string]any{"name": "first"}, nil, 42})
-	require.Equal(t, "# Changelog\n- first\n- second\n- {\"name\":\"first\"}\n- null\n- 42", collector.Result())
+	require.Equal(t, "# Changelog\n- first\n- second\n- {\"name\":\"first\"}\n- null\n- 42", mustResult(t, collector))
 
 	collector.SetValue(map[string]any{"name": "value"})
-	require.Equal(t, "# Changelog\n- first\n- second\n- {\"name\":\"first\"}\n- null\n- 42\n{\"name\":\"value\"}", collector.Result())
+	require.Equal(t, "# Changelog\n- first\n- second\n- {\"name\":\"first\"}\n- null\n- 42\n{\"name\":\"value\"}", mustResult(t, collector))
 
 	collector.SetValue(nil)
-	collector.SetValue(map[any]string{"key": "value"})
-	require.True(t, strings.HasSuffix(collector.Result(), fmt.Sprint(map[any]string{"key": "value"})))
+	collector.SetValue(map[string]any{"key": "value"})
+	require.True(t, strings.HasSuffix(mustResult(t, collector), `{"key":"value"}`))
 }
 
 func TestMdResultCollectorNoOpMethods(t *testing.T) {
@@ -64,5 +63,5 @@ func TestMdResultCollectorNoOpMethods(t *testing.T) {
 	collector.Close(nil)
 	collector.SetCollection()
 	collector.Array("items")
-	require.Empty(t, collector.Result())
+	require.Empty(t, mustResult(t, collector))
 }

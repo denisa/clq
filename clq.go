@@ -137,7 +137,13 @@ func (clq *Clq) entryPoint(name string, arguments ...string) int {
 				continue
 			}
 		}
-		clq.output(document, queryEngine.Result())
+		result, err := queryEngine.Result()
+		if err != nil {
+			clq.error(document, err)
+			hasError = true
+			continue
+		}
+		clq.output(document, result)
 	}
 
 	if hasError {

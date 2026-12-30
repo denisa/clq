@@ -133,6 +133,8 @@ func TestFrontMatterSettings(t *testing.T) {
 		{name: "yaml recursive root", input: "---\nproject:\n  name: example\n  tags: [one, two]\n---\n" + body, args: []string{"-query", "frontmatter/"}, output: `{"project":{"name":"example","tags":["one","two"]}}` + "\n"},
 		{name: "yaml recursive collection", input: "---\nitems:\n  - name: first\n    tags: [one, two]\n---\n" + body, args: []string{"-query", "frontmatter.items[]/"}, output: `[{"name":"first","tags":["one","two"]}]` + "\n"},
 		{name: "toml recursive collection", input: "+++\nitems = [{ name = 'first', tags = ['one', 'two'] }]\n+++\n" + body, args: []string{"-query", "frontmatter.items[0]/"}, output: `{"name":"first","tags":["one","two"]}` + "\n"},
+		{name: "toml non-finite front matter value", input: "+++\nreading = inf\n+++\n" + body, args: []string{"-query", "frontmatter/"}, code: 1, errorContains: "marshal query result"},
+		{name: "toml non-finite front matter value markdown", input: "+++\nreading = inf\n+++\n" + body, args: []string{"-query", "frontmatter/", "-output", "md"}, code: 1, errorContains: "marshal query result"},
 		{name: "recursive missing frontmatter", input: body, args: []string{"-query", "frontmatter/"}},
 		{name: "unrelated metadata", input: "---\ntitle: example\n---\n" + body},
 	}

@@ -1,6 +1,7 @@
 package output
 
 import (
+	"math"
 	"testing"
 
 	"github.com/denisa/clq/internal/changelog"
@@ -9,23 +10,32 @@ import (
 
 func TestJSONCollectorResultStates(t *testing.T) {
 	collector := &jsonResultCollector{}
-	require.Empty(t, collector.Result())
+	require.Empty(t, mustResult(t, collector))
 	collector.SetCollection()
-	require.Equal(t, "[]", collector.Result())
+	require.Equal(t, "[]", mustResult(t, collector))
 
 	heading := changelog.NewHeadingFactory(nil)
 	intro, err := heading.NewHeading(changelog.IntroductionHeading, "Changelog")
 	require.NoError(t, err)
 	collector.Open(intro)
-	require.Equal(t, "{}", collector.Result())
+	require.Equal(t, "{}", mustResult(t, collector))
 	collector.Set("value")
-	require.Equal(t, "value", collector.Result())
+	require.Equal(t, "value", mustResult(t, collector))
 
 	collector = &jsonResultCollector{collection: true}
 	collector.Open(intro)
 	collector.Set("value")
 	collector.Close(intro)
-	require.Equal(t, `["value"]`, collector.Result())
+	require.Equal(t, `["value"]`, mustResult(t, collector))
+}
+
+func TestJSONCollectorReturnsSerializationError(t *testing.T) {
+	collector := &jsonResultCollector{}
+	collector.SetValue(math.Inf(1))
+
+	_, err := collector.Result()
+	require.ErrorContains(t, err, "marshal query result")
+	require.ErrorContains(t, err, "+Inf")
 }
 
 func TestJSONCollectorNestedCollection(t *testing.T) {
@@ -42,7 +52,7 @@ func TestJSONCollectorNestedCollection(t *testing.T) {
 	collector.SetField("title", "[Unreleased]")
 	collector.Close(release)
 	collector.Close(intro)
-	require.JSONEq(t, `{"releases":[{"title":"[Unreleased]"}]}`, collector.Result())
+	require.JSONEq(t, `{"releases":[{"title":"[Unreleased]"}]}`, mustResult(t, collector))
 }
 
 func TestJSONCollectorCloseWithoutResultsAndArrayParent(t *testing.T) {
@@ -57,7 +67,7 @@ func TestJSONCollectorCloseWithoutResultsAndArrayParent(t *testing.T) {
 		},
 	}
 	collector.Close(nil)
-	require.JSONEq(t, `["item"]`, collector.Result())
+	require.JSONEq(t, `["item"]`, mustResult(t, collector))
 }
 
 func TestMarkdownCollector(t *testing.T) {
@@ -79,5 +89,14 @@ func TestMarkdownCollector(t *testing.T) {
 	collector.Open(item)
 	collector.Set("description")
 
-	require.Equal(t, "### Added\n- description", collector.Result())
+	require.Equal(t, "### Added\n- description", mustResult(t, collector))
+}
+
+func TestMarkdownCollectorReturnsSerializationError(t *testing.T) {
+	collector := &mdResultCollector{}
+	collector.SetValue(map[string]any{"reading": math.Inf(1)})
+
+	_, err := collector.Result()
+	require.ErrorContains(t, err, "marshal query result")
+	require.ErrorContains(t, err, "+Inf")
 }

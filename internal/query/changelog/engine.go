@@ -58,7 +58,7 @@ func (qe *Engine) setChangeKind(changeKind *changelog.ChangeKind) {
 func (qe *Engine) HasQuery() bool { return len(qe.queries) > 0 }
 
 // Result returns the result of the query evaluation.
-func (qe *Engine) Result() string {
+func (qe *Engine) Result() (string, error) {
 	return qe.output.Result()
 }
 

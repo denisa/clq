@@ -65,5 +65,5 @@ func apply(query string, headings []changelog.Heading) (string, error) {
 	for i := len(stack) - 1; i >= 0; i-- {
 		qe.Exit(stack[i])
 	}
-	return qe.Result(), nil
+	return qe.Result()
 }

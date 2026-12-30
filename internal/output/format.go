@@ -10,8 +10,8 @@ import (
 // Format exposes to the rest of the application the plugin mechanism
 // through which multiple output formats are supported.
 type Format interface {
-	// Result a string representation of the query result.
-	Result() string
+	// Result returns a string representation of the query result or a serialization error.
+	Result() (string, error)
 	// Open is called when a heading is first met.
 	Open(heading changelog.Heading)
 	// Close is called when all of a heading’s children have been visited.

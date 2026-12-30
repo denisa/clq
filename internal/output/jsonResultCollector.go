@@ -2,6 +2,7 @@ package output
 
 import (
 	"encoding/json"
+	"fmt"
 
 	"github.com/denisa/clq/internal/changelog"
 )
@@ -18,22 +19,25 @@ type jsonResult struct {
 	kind  changelog.HeadingKind
 }
 
-func (rc *jsonResultCollector) Result() string {
+func (rc *jsonResultCollector) Result() (string, error) {
 	if len(rc.results) == 0 {
 		if rc.collection {
-			return "[]"
+			return "[]", nil
 		}
-		return ""
+		return "", nil
 	}
 	if rc.results[0].value == nil {
-		return "{}"
+		return "{}", nil
 	}
 	if result, ok := (rc.results[0].value).(string); ok {
-		return result
+		return result, nil
 	}
 
-	jsonString, _ := json.Marshal(rc.results[0].value)
-	return string(jsonString)
+	jsonString, err := json.Marshal(rc.results[0].value)
+	if err != nil {
+		return "", fmt.Errorf("marshal query result: %w", err)
+	}
+	return string(jsonString), nil
 }
 
 func (rc *jsonResultCollector) Open(heading changelog.Heading) {
