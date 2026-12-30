@@ -101,7 +101,7 @@ func (clq *Clq) entryPoint(name string, arguments ...string) int {
 			continue
 		}
 
-		outputFormat, err := output.NewFormat(options.Format)
+		outputFormat, err := output.NewFormat(options.OutputFormat())
 		if err != nil {
 			clq.error("", err)
 			return 2

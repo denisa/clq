@@ -80,6 +80,13 @@ func (o *Options) Validate() error {
 	return nil
 }
 
+func (o Options) OutputFormat() string {
+	if o.NextVersion {
+		return "json"
+	}
+	return o.Format
+}
+
 func (o Options) ChangeKind() (*changelog.ChangeKind, error) {
 	return changelog.NewChangeKind(o.ChangeMap)
 }

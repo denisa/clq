@@ -150,6 +150,16 @@ func TestFrontMatterSettings(t *testing.T) {
 	}
 }
 
+func TestNextVersionOutputFormat(t *testing.T) {
+	const input = "# Change log\n## [Unreleased]\n### Fixed\n- fix\n## [1.2.3] - 2020-02-29\n### Fixed\n- old fix\n"
+	var stdout, stderr strings.Builder
+	clq := &Clq{stdin: strings.NewReader(input), stdout: &stdout, stderr: &stderr}
+
+	require.Equal(t, 0, clq.entryPoint("clq", "-nextVersion", "-output", "md"))
+	require.Equal(t, "1.2.4\n", stdout.String())
+	require.Empty(t, stderr.String())
+}
+
 func TestValidationOptions(t *testing.T) {
 	const body = "# Change log\n## [Unreleased]\n### Fixed\n- fix\n"
 	const allow = "---\nclq:\n  validation: unreleased\n---\n"

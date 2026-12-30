@@ -45,6 +45,18 @@ func TestNextVersionNormalizesQueryAndRejectsExplicitQuery(t *testing.T) {
 	require.ErrorContains(t, options.Validate(), "-nextVersion cannot be used with -query")
 }
 
+func TestOutputFormat(t *testing.T) {
+	options, err := Parse("clq", []string{"-output", "md", "-nextVersion"}, io.Discard)
+	require.NoError(t, err)
+	require.NoError(t, options.Validate())
+	require.Equal(t, "json", options.OutputFormat())
+
+	options, err = Parse("clq", []string{"-output", "md", "-query", "next_version"}, io.Discard)
+	require.NoError(t, err)
+	require.NoError(t, options.Validate())
+	require.Equal(t, "md", options.OutputFormat())
+}
+
 func TestResolveFrontMatterAndCLIValidationPrecedence(t *testing.T) {
 	defaultChangeKind, err := changelog.NewChangeKind("")
 	require.NoError(t, err)
