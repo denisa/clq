@@ -158,14 +158,14 @@ is justified by the change kinds present, according to a mapping from the type o
 By default, the rules are:
 
 - *major* release trigger:
-    - `Added` for new features.
-    - `Removed` for now removed features.
+  - `Added` for new features.
+  - `Removed` for now removed features.
 - *minor* release trigger:
-    - `Changed` for changes in existing functionality.
-    - `Deprecated` for soon-to-be removed features.
+  - `Changed` for changes in existing functionality.
+  - `Deprecated` for soon-to-be removed features.
 - *bugfix* release trigger:
-    - `Fixed` for any bugfixes.
-    - `Security` in case of vulnerabilities.
+  - `Fixed` for any bugfixes.
+  - `Security` in case of vulnerabilities.
 
 The `changeMap` option lets these rules be customized with a simple JSON file. In this example,
 an *Added* section only triggers a minor version change:
