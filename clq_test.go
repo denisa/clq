@@ -120,6 +120,7 @@ func TestFrontMatterSettings(t *testing.T) {
 		{name: "null map entry", input: "---\nclq:\n  changeMap: [null]\n---\n" + body, code: 1, errorContains: "invalid null change kind"},
 		{name: "invalid yaml", input: "---\nclq:\n  validation:\n   -\n---\n" + body, code: 1, errorContains: "invalid front matter"},
 		{name: "invalid type", input: "---\nclq:\n  validation: not-a-mode\n---\n" + body, code: 1, errorContains: "invalid front matter"},
+		{name: "validation metadata ignored without release", input: "---\nclq:\n  validation: released\n---\n" + body},
 		{name: "release allowed", input: "---\nclq:\n  validation: unreleased\n---\n" + body, args: []string{"-release"}},
 		{name: "release denied", input: "---\nclq:\n  validation: released\n---\n" + body, args: []string{"-release"}, code: 1, errorContains: "not supported in release mode"},
 		{name: "release still checks duplicates", input: "---\nclq:\n  validation: unreleased\n---\n" + body + "## [Unreleased]\n### Fixed\n- other\n", args: []string{"-release"}, code: 1, errorContains: "Multiple \"[Unreleased]\""},
@@ -169,21 +170,20 @@ func TestValidationOptions(t *testing.T) {
 		args                       []string
 		code                       int
 	}{
-		{name: "validation feature", input: body, args: []string{"-validation", "feature"}},
-		{name: "validation released", input: body, args: []string{"-validation", "released"}, code: 1, errorContains: "not supported in release mode"},
-		{name: "validation unreleased", input: body, args: []string{"-validation", "unreleased"}},
+		{name: "validation released without release is ignored", input: body, args: []string{"-validation", "released"}},
+		{name: "validation unreleased without release is ignored", input: body, args: []string{"-validation", "unreleased"}},
 		{name: "validation invalid", input: body, args: []string{"-validation", "invalid"}, code: 2, errorContains: "invalid validation mode"},
-		{name: "front matter validation feature", input: "---\nclq:\n  validation: feature\n---\n" + body},
-		{name: "front matter validation released", input: "---\nclq:\n  validation: released\n---\n" + body, code: 1, errorContains: "not supported in release mode"},
-		{name: "front matter validation unreleased", input: "---\nclq:\n  validation: unreleased\n---\n" + body},
+		{name: "front matter validation released without release is ignored", input: deny + body},
+		{name: "front matter validation unreleased without release is ignored", input: allow + body},
 		{name: "front matter validation invalid", input: "---\nclq:\n  validation: invalid\n---\n" + body, code: 1, errorContains: "invalid validation mode"},
-		{name: "validation cli overrides front matter", input: "---\nclq:\n  validation: released\n---\n" + body, args: []string{"-validation", "unreleased"}},
-		{name: "default feature allows", input: body, args: []string{}},
+		{name: "validation cli overrides front matter to unreleased", input: deny + body, args: []string{"-release", "-validation", "unreleased"}},
+		{name: "validation cli overrides front matter to released", input: allow + body, args: []string{"-release", "-validation", "released"}, code: 1, errorContains: "not supported in release mode"},
+		{name: "validation mode does not override release false", input: body, args: []string{"-release=false", "-validation", "released"}},
 		{name: "default release denies", input: body, args: []string{"-release"}, code: 1, errorContains: "not supported in release mode"},
 		{name: "front matter allows", input: allow + body, args: []string{"-release"}},
 		{name: "front matter denies", input: deny + body, args: []string{"-release"}, code: 1, errorContains: "not supported in release mode"},
-		{name: "still rejects duplicates", input: body + "## [Unreleased]\n### Fixed\n- other\n", args: []string{"-validation", "unreleased"}, code: 1, errorContains: "Multiple \"[Unreleased]\""},
-		{name: "still rejects late unreleased", input: "# Change log\n## [1.0.0] - 2020-06-20\n### Fixed\n- fix\n## [Unreleased]\n### Fixed\n- other\n", args: []string{"-validation", "unreleased"}, code: 1, errorContains: "must come before any release"},
+		{name: "still rejects duplicates", input: body + "## [Unreleased]\n### Fixed\n- other\n", args: []string{"-release", "-validation", "unreleased"}, code: 1, errorContains: "Multiple \"[Unreleased]\""},
+		{name: "still rejects late unreleased", input: "# Change log\n## [1.0.0] - 2020-06-20\n### Fixed\n- fix\n## [Unreleased]\n### Fixed\n- other\n", args: []string{"-release", "-validation", "unreleased"}, code: 1, errorContains: "must come before any release"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -205,8 +205,8 @@ func TestValidationOptionMultipleDocuments(t *testing.T) {
 	first := filepath.Join(dir, "first.md")
 	second := filepath.Join(dir, "second.md")
 	body := "# Change log\n## [Unreleased]\n### Fixed\n- fix\n"
-	require.NoError(t, os.WriteFile(first, []byte("---\nclq:\n  validation: unreleased\n---\n"+body), 0600))
-	require.NoError(t, os.WriteFile(second, []byte("---\nclq:\n  validation: feature\n---\n"+body), 0600))
+	require.NoError(t, os.WriteFile(first, []byte("---\nclq:\n  validation: released\n---\n"+body), 0600))
+	require.NoError(t, os.WriteFile(second, []byte("---\nclq:\n  validation: unreleased\n---\n"+body), 0600))
 
 	for _, tt := range []struct {
 		name, mode string
@@ -219,7 +219,7 @@ func TestValidationOptionMultipleDocuments(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			var stdout, stderr strings.Builder
 			clq := &Clq{stdout: &stdout, stderr: &stderr}
-			require.Equal(t, tt.code, clq.entryPoint("clq", "-validation", tt.mode, first, second))
+			require.Equal(t, tt.code, clq.entryPoint("clq", "-release", "-validation", tt.mode, first, second))
 			require.Empty(t, stdout.String())
 			if tt.errors {
 				require.Contains(t, stderr.String(), first)

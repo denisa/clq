@@ -31,7 +31,7 @@ func TestParseDefaultsAndExplicitFlags(t *testing.T) {
 	require.NoError(t, err)
 	require.Same(t, defaultChangeKind, document.ChangeKind)
 	require.False(t, document.Release)
-	require.True(t, document.AllowUnreleased)
+	require.False(t, document.AllowUnreleased)
 }
 
 func TestNextVersionNormalizesQueryAndRejectsExplicitQuery(t *testing.T) {
@@ -57,7 +57,7 @@ func TestOutputFormat(t *testing.T) {
 	require.Equal(t, "md", options.OutputFormat())
 }
 
-func TestResolveFrontMatterAndCLIValidationPrecedence(t *testing.T) {
+func TestResolveValidationOnlyAppliesWithRelease(t *testing.T) {
 	defaultChangeKind, err := changelog.NewChangeKind("")
 	require.NoError(t, err)
 	frontMatter := FrontMatter{}
@@ -69,10 +69,26 @@ func TestResolveFrontMatterAndCLIValidationPrecedence(t *testing.T) {
 	document, err := options.Resolve(frontMatter, defaultChangeKind)
 	require.NoError(t, err)
 	require.NotSame(t, defaultChangeKind, document.ChangeKind)
+	require.False(t, document.Release)
+	require.False(t, document.AllowUnreleased)
+
+	options, err = Parse("clq", []string{"-release"}, io.Discard)
+	require.NoError(t, err)
+	require.NoError(t, options.Validate())
+	document, err = options.Resolve(frontMatter, defaultChangeKind)
+	require.NoError(t, err)
 	require.True(t, document.Release)
 	require.True(t, document.AllowUnreleased)
 
-	options, err = Parse("clq", []string{"-validation", "feature"}, io.Discard)
+	options, err = Parse("clq", []string{"-release", "-validation", "released"}, io.Discard)
+	require.NoError(t, err)
+	require.NoError(t, options.Validate())
+	document, err = options.Resolve(frontMatter, defaultChangeKind)
+	require.NoError(t, err)
+	require.True(t, document.Release)
+	require.False(t, document.AllowUnreleased)
+
+	options, err = Parse("clq", []string{"-release=false", "-validation", "released"}, io.Discard)
 	require.NoError(t, err)
 	require.NoError(t, options.Validate())
 	document, err = options.Resolve(frontMatter, defaultChangeKind)
@@ -82,8 +98,9 @@ func TestResolveFrontMatterAndCLIValidationPrecedence(t *testing.T) {
 }
 
 func TestResolveRejectsInvalidFrontMatterValidationEvenWhenOverridden(t *testing.T) {
-	options, err := Parse("clq", []string{"-validation", "feature"}, io.Discard)
+	options, err := Parse("clq", []string{"-release", "-validation", "unreleased"}, io.Discard)
 	require.NoError(t, err)
+	require.NoError(t, options.Validate())
 	frontMatter := FrontMatter{}
 	frontMatter.CLQ.Validation = "invalid"
 	defaultChangeKind, err := options.ChangeKind()

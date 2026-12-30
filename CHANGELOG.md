@@ -22,8 +22,8 @@ Categories, defined in [changemap.json](.github/clq/changemap.json):
 
 ### Added
 
-- New `-validation feature|released|unreleased` cli option and `clq.validation` frontmatter setting improve and
-  deprecate the cli option `-release`.
+- The `-validation` option and `clq.validation` front matter setting accept `released` or `unreleased` to configure
+  release validation; they apply only with `-release`, and the CLI option overrides the document setting.
   This validation is recommended before cutting a release or merging to main.
 - The changelog can start with a frontmatter section (YAML, JSON) that supports clq and custom settings.
 - `-query next_version` is the preferred alternative to `-nextVersion`.

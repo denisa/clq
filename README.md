@@ -36,7 +36,7 @@ Options are:
   -release
       Enable release-mode validation
   -validation mode
-      Set validation mode: `feature` (default), `released`, or `unreleased`
+      Set release validation mode: `released` or `unreleased` (requires `-release`)
   -with-filename
       Always print filename headers with output lines
 ```
@@ -47,7 +47,7 @@ Example:
   validates the file.
 - `clq -release CHANGELOG.md`  
   validates the file and by default requires the most recent release to be neither *[Unreleased]*
-  nor *[YANKED]*.  Document settings may allow *[Unreleased]*.
+  nor *[YANKED]*. Use `-validation unreleased` or a document setting to allow *[Unreleased]*.
   This validation is recommended before cutting a release or merging to main.
 - `clq -query releases[0].version CHANGELOG.md`  
   validates the complete changelog and returns the version of the most recent release.
@@ -71,9 +71,10 @@ clq:
 
 `clq.changeMap` accepts a structured list of mappings; an explicit `-changeMap` takes precedence.
 
-`clq.validation` defaults to `feature`. `released` validates release mode without `[Unreleased]`,
-and `unreleased` validates release mode with optional `[Unreleased]`. The `-validation` command-line
-option overrides the document setting.
+`clq.validation` accepts `released` or `unreleased` and only applies when `-release` is specified.
+The default is `released`, which rejects `[Unreleased]`; `unreleased` allows it.
+The `-validation` command-line option overrides the document setting, but does not enable release
+validation by itself.
 
 Front matter can also be queried from the command line, for example `-query frontmatter.clq.validation` returns
 the configured validation mode, or an empty result if the attribute is not defined.

@@ -49,7 +49,7 @@ func Parse(name string, arguments []string, output io.Writer) (Options, error) {
 	options.StringVar(&result.Query, "query", "", "A query to extract information out of the change log")
 	options.BoolVar(&result.Release, "release", false, "Enable release-mode validation")
 	options.BoolVar(&result.NextVersion, "nextVersion", false, "Print the version for the [Unreleased] section, or release[0]'s version if released (prefer -query next_version)")
-	options.StringVar(&result.Validation, "validation", "", "Validation mode. One of: feature|released|unreleased")
+	options.StringVar(&result.Validation, "validation", "", "Validation mode. One of: released|unreleased (requires -release)")
 	options.BoolVar(&result.ShowVersion, "version", false, "Prints clq version")
 	options.BoolVar(&result.WithFilename, "with-filename", false, "Always print filename headers with output lines")
 
@@ -107,18 +107,18 @@ func (o Options) Resolve(frontMatter FrontMatter, defaultChangeKind *changelog.C
 		}
 	}
 
-	release := o.Release
 	allowUnreleased := false
-	if frontMatter.CLQ.Validation != "" {
-		release, allowUnreleased, _ = ValidationMode(frontMatter.CLQ.Validation)
-	}
-	if o.explicit["validation"] {
-		release, allowUnreleased, _ = ValidationMode(o.Validation)
-	} else if o.explicit["release"] {
-		release = o.Release
+	if o.Release {
+		validation := frontMatter.CLQ.Validation
+		if o.explicit["validation"] {
+			validation = o.Validation
+		}
+		if validation != "" {
+			_, allowUnreleased, _ = ValidationMode(validation)
+		}
 	}
 
-	return Document{ChangeKind: changeKind, Release: release, AllowUnreleased: allowUnreleased}, nil
+	return Document{ChangeKind: changeKind, Release: o.Release, AllowUnreleased: allowUnreleased}, nil
 }
 
 func DecodeFrontMatter(data interface{ Decode(any) error }) (FrontMatter, map[string]any, error) {
@@ -133,13 +133,11 @@ func DecodeFrontMatter(data interface{ Decode(any) error }) (FrontMatter, map[st
 
 func ValidationMode(mode string) (release, allowUnreleased bool, err error) {
 	switch mode {
-	case "feature":
-		return false, false, nil
 	case "released":
 		return true, false, nil
 	case "unreleased":
 		return true, true, nil
 	default:
-		return false, false, fmt.Errorf("invalid validation mode %q (one of: feature, released, unreleased)", mode)
+		return false, false, fmt.Errorf("invalid validation mode %q (one of: released, unreleased)", mode)
 	}
 }
