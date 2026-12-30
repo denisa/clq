@@ -48,7 +48,7 @@ func Parse(name string, arguments []string, output io.Writer) (Options, error) {
 	options.StringVar(&result.Format, "output", "json", "Output format, for complex result. One of: json|md")
 	options.StringVar(&result.Query, "query", "", "A query to extract information out of the change log")
 	options.BoolVar(&result.Release, "release", false, "Enable release-mode validation")
-	options.BoolVar(&result.NextVersion, "nextVersion", false, "Print the version for the [Unreleased] section")
+	options.BoolVar(&result.NextVersion, "nextVersion", false, "Print the version for the [Unreleased] section, or release[0]'s version if released (prefer -query next_version)")
 	options.StringVar(&result.Validation, "validation", "", "Validation mode. One of: feature|released|unreleased")
 	options.BoolVar(&result.ShowVersion, "version", false, "Prints clq version")
 	options.BoolVar(&result.WithFilename, "with-filename", false, "Always print filename headers with output lines")
@@ -66,12 +66,25 @@ func Parse(name string, arguments []string, output io.Writer) (Options, error) {
 	return result, nil
 }
 
-func (o Options) Validate() error {
+func (o *Options) Validate() error {
+	if o.NextVersion {
+		if o.Query != "" {
+			return fmt.Errorf("-nextVersion cannot be used with -query")
+		}
+		o.Query = "next_version"
+	}
 	if o.explicit["validation"] {
 		_, _, err := ValidationMode(o.Validation)
 		return err
 	}
 	return nil
+}
+
+func (o Options) OutputFormat() string {
+	if o.NextVersion {
+		return "json"
+	}
+	return o.Format
 }
 
 func (o Options) ChangeKind() (*changelog.ChangeKind, error) {

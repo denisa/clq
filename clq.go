@@ -10,6 +10,8 @@ import (
 	"github.com/denisa/clq/internal/config"
 	"github.com/denisa/clq/internal/output"
 	"github.com/denisa/clq/internal/query"
+	querychangelog "github.com/denisa/clq/internal/query/changelog"
+	queryfrontmatter "github.com/denisa/clq/internal/query/frontmatter"
 	"github.com/denisa/clq/internal/settings"
 	"github.com/denisa/clq/internal/validator"
 	"github.com/yuin/goldmark"
@@ -60,12 +62,12 @@ func (clq *Clq) entryPoint(name string, arguments ...string) int {
 
 	var hasError bool
 	for _, document := range clq.documents {
-		outputFormat, err := output.NewFormat(options.Format)
+		validationFormat, err := output.NewFormat(options.Format)
 		if err != nil {
 			clq.error("", err)
 			return 2
 		}
-		if _, err := query.NewEngine(options.Query, outputFormat); err != nil {
+		if _, err := query.NewEngine(options.Query, query.Config{ChangeKind: changeKind, Output: validationFormat}); err != nil {
 			clq.error("", err)
 			return 2
 		}
@@ -99,34 +101,41 @@ func (clq *Clq) entryPoint(name string, arguments ...string) int {
 			continue
 		}
 
-		queryEngine, _ := query.NewEngine(options.Query, outputFormat)
-		queryEngine.FrontMatter(metadata)
-
-		validatorOpts := []config.Option{config.WithRelease(documentSettings.Release), config.WithAllowUnreleased(documentSettings.AllowUnreleased), config.WithChangeKind(documentSettings.ChangeKind)}
-		if queryEngine.HasQuery() {
-			validatorOpts = append(validatorOpts, config.WithListener(queryEngine))
+		outputFormat, err := output.NewFormat(options.OutputFormat())
+		if err != nil {
+			clq.error("", err)
+			return 2
 		}
-		cfg := config.NewConfig(validatorOpts...)
-
-		validation := validator.NewValidator(cfg)
-		validationEngine := renderer.NewRenderer(
-			renderer.WithNodeRenderers(
-				util.Prioritized(validation, 1000)))
-
-		var buf bytes.Buffer
-		if err := validationEngine.Render(&buf, source, doc); err != nil {
+		queryEngine, err := query.NewEngine(options.Query, query.Config{ChangeKind: documentSettings.ChangeKind, Output: outputFormat})
+		if err != nil {
 			clq.error(document, err)
 			hasError = true
 			continue
 		}
-		if options.NextVersion {
-			if !validation.FirstReleaseIsUnreleased() {
-				clq.error(document, fmt.Errorf("validation error: -nextVersion requires release[0] to be [Unreleased]"))
+
+		switch qe := queryEngine.(type) {
+		case *queryfrontmatter.Engine:
+			qe.Evaluate(metadata)
+		case *querychangelog.Engine:
+			validatorOpts := []config.Option{
+				config.WithRelease(documentSettings.Release),
+				config.WithAllowUnreleased(documentSettings.AllowUnreleased),
+				config.WithChangeKind(documentSettings.ChangeKind),
+			}
+			if qe.HasQuery() {
+				validatorOpts = append(validatorOpts, config.WithListener(qe))
+			}
+			validation := validator.NewValidator(config.NewConfig(validatorOpts...))
+			validationEngine := renderer.NewRenderer(
+				renderer.WithNodeRenderers(
+					util.Prioritized(validation, 1000)))
+
+			var buf bytes.Buffer
+			if err := validationEngine.Render(&buf, source, doc); err != nil {
+				clq.error(document, err)
 				hasError = true
 				continue
 			}
-			clq.output(document, validation.NextVersion())
-			continue
 		}
 		clq.output(document, queryEngine.Result())
 	}

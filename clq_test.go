@@ -127,6 +127,12 @@ func TestFrontMatterSettings(t *testing.T) {
 		{name: "custom front matter query", input: "---\ncustom:\n    arbitrary: value\n---\n" + body, args: []string{"-query", "frontmatter.custom.arbitrary"}, output: "value\n"},
 		{name: "missing front matter query", input: "---\nclq:\n  custom: {}\n---\n" + body, args: []string{"-query", "frontmatter.clq.custom.arbitrary"}, output: ""},
 		{name: "front matter setting query", input: "---\nclq:\n  validation: unreleased\n---\n" + body, args: []string{"-query", "frontmatter.clq.validation"}, output: "unreleased\n"},
+		{name: "yaml front matter collection query", input: "---\nitems:\n  - name: first\n  - name: second\n---\n" + body, args: []string{"-query", "frontmatter.items[].name"}, output: `["first","second"]` + "\n"},
+		{name: "toml front matter indexed query", input: "+++\nitems = [{ name = 'first' }, { name = 'second' }]\n+++\n" + body, args: []string{"-query", "frontmatter.items[1].name"}, output: "second\n"},
+		{name: "yaml recursive root", input: "---\nproject:\n  name: example\n  tags: [one, two]\n---\n" + body, args: []string{"-query", "frontmatter/"}, output: `{"project":{"name":"example","tags":["one","two"]}}` + "\n"},
+		{name: "yaml recursive collection", input: "---\nitems:\n  - name: first\n    tags: [one, two]\n---\n" + body, args: []string{"-query", "frontmatter.items[]/"}, output: `[{"name":"first","tags":["one","two"]}]` + "\n"},
+		{name: "toml recursive collection", input: "+++\nitems = [{ name = 'first', tags = ['one', 'two'] }]\n+++\n" + body, args: []string{"-query", "frontmatter.items[0]/"}, output: `{"name":"first","tags":["one","two"]}` + "\n"},
+		{name: "recursive missing frontmatter", input: body, args: []string{"-query", "frontmatter/"}},
 		{name: "unrelated metadata", input: "---\ntitle: example\n---\n" + body},
 	}
 	for _, tt := range tests {
@@ -142,6 +148,16 @@ func TestFrontMatterSettings(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestNextVersionOutputFormat(t *testing.T) {
+	const input = "# Change log\n## [Unreleased]\n### Fixed\n- fix\n## [1.2.3] - 2020-02-29\n### Fixed\n- old fix\n"
+	var stdout, stderr strings.Builder
+	clq := &Clq{stdin: strings.NewReader(input), stdout: &stdout, stderr: &stderr}
+
+	require.Equal(t, 0, clq.entryPoint("clq", "-nextVersion", "-output", "md"))
+	require.Equal(t, "1.2.4\n", stdout.String())
+	require.Empty(t, stderr.String())
 }
 
 func TestValidationOptions(t *testing.T) {

@@ -2,7 +2,7 @@
 // The query language is inspired by xpath: it consists of a sequence of individual
 // queries, one for each Heading traversed from the root, the changelog itself, to the
 // desired element.
-package query
+package changelog
 
 import (
 	"github.com/denisa/clq/internal/changelog"
