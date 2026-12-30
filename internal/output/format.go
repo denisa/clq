@@ -20,6 +20,7 @@ type Format interface {
 	// collection of results.
 	SetCollection()
 	Set(value string)
+	SetValue(value any)
 	SetField(name string, value string)
 	Array(name string)
 }

@@ -34,6 +34,17 @@ func TestParseDefaultsAndExplicitFlags(t *testing.T) {
 	require.True(t, document.AllowUnreleased)
 }
 
+func TestNextVersionNormalizesQueryAndRejectsExplicitQuery(t *testing.T) {
+	options, err := Parse("clq", []string{"-nextVersion"}, io.Discard)
+	require.NoError(t, err)
+	require.NoError(t, options.Validate())
+	require.Equal(t, "next_version", options.Query)
+
+	options, err = Parse("clq", []string{"-nextVersion", "-query", "title"}, io.Discard)
+	require.NoError(t, err)
+	require.ErrorContains(t, options.Validate(), "-nextVersion cannot be used with -query")
+}
+
 func TestResolveFrontMatterAndCLIValidationPrecedence(t *testing.T) {
 	defaultChangeKind, err := changelog.NewChangeKind("")
 	require.NoError(t, err)

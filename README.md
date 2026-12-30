@@ -28,7 +28,7 @@ Options are:
   -changeMap name
       name of a file defining the mapping from change kind to semantic version change
   -nextVersion
-      Print the version for the [Unreleased] section
+      Print the next version, either release[0]'s version or what the [Unreleased] section will be (prefer `-query next_version`)
   -output format
       the format to apply to the result of a (complex) query. Supports `json` and `md` (markdown); defaults to `json`
   -query string
@@ -51,8 +51,8 @@ Example:
   This validation is recommended before cutting a release or merging to main.
 - `clq -query releases[0].version CHANGELOG.md`  
   validates the complete changelog and returns the version of the most recent release.
-- `clq -nextVersion CHANGELOG.md`
-  validates the complete changelog and prints the version implied by the `[Unreleased]` changes and the most recent released version.
+- `clq -query next_version CHANGELOG.md`
+  validates the complete changelog and prints the version implied by the `[Unreleased]` changes and the most recent released version; if release[0] is not `[Unreleased]`, prints its version. `-nextVersion` is the older equivalent.
 
 ### Document settings
 
@@ -311,6 +311,17 @@ For the sample changelog
 
 Any attribute defined in the frontmatter can be queried, for example `frontmatter.clq.output`
 returns the configured output format, or an empty result if the attribute is not defined.
+
+Collection attributes support indexed access and wildcard projections. For example,
+`frontmatter.clq.changeMap[0].name` returns the first entry's name, while
+`frontmatter.clq.changeMap[].name` returns the names from every entry. Wildcards can be nested,
+such as `frontmatter.groups[].items[]`. JSON output represents wildcard results as an array;
+Markdown output renders collection values as a bulleted list.
+
+Append `/` to query recursively, for example `frontmatter.items[]/` or
+`frontmatter.clq/`. Use `frontmatter/` to select the entire frontmatter.
+Structured frontmatter values already include all descendants without `/`, so adding
+it preserves the same result; scalars have no children.
 
 #### release
 

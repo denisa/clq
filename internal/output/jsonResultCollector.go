@@ -76,6 +76,10 @@ func (rc *jsonResultCollector) SetCollection() {
 }
 
 func (rc *jsonResultCollector) Set(value string) {
+	rc.SetValue(value)
+}
+
+func (rc *jsonResultCollector) SetValue(value any) {
 	if len(rc.results) == 0 {
 		rc.results = append(rc.results, jsonResult{value: value})
 	} else {
