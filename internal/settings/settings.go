@@ -127,7 +127,9 @@ func DecodeFrontMatter(data interface{ Decode(any) error }) (FrontMatter, map[st
 		return FrontMatter{}, nil, fmt.Errorf("invalid front matter: %w", err)
 	}
 	var metadata map[string]any
-	_ = data.Decode(&metadata)
+	if err := data.Decode(&metadata); err != nil {
+		return FrontMatter{}, nil, fmt.Errorf("invalid front matter: %w", err)
+	}
 	return frontMatter, metadata, nil
 }
 
