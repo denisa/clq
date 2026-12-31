@@ -68,6 +68,25 @@ func TestReleaseQueryAgainstIntroduction(t *testing.T) {
 	assertions.Empty(result)
 }
 
+func TestAllReleases(t *testing.T) {
+	headings := []changelog.Heading{
+		newHeading(changelog.IntroductionHeading, "changelog"),
+		newHeading(changelog.ReleaseHeading, "[1.2.3] - 2020-05-16"),
+		newHeading(changelog.ReleaseHeading, "[1.2.2] - 2020-05-15 Cabrel"),
+	}
+
+	result, err := apply("releases[]", headings)
+	require.NoError(t, err)
+	require.JSONEq(t, `[
+        {"version":"1.2.3","date":"2020-05-16"},
+        {"version":"1.2.2","date":"2020-05-15"}
+    ]`, result)
+
+	result, err = apply("releases[].version", headings)
+	require.NoError(t, err)
+	require.JSONEq(t, `["1.2.3","1.2.2"]`, result)
+}
+
 func TestReleaseQuerySecondReleaseVersion(t *testing.T) {
 	assertions := require.New(t)
 

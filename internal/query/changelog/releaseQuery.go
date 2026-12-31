@@ -9,9 +9,13 @@ import (
 )
 
 func releaseQueryFactory(selector string, _ bool, queryElements []string) (Query, parsedElement, error) {
-	i, err := strconv.Atoi(selector)
-	if err != nil {
-		return nil, parsedElement{}, fmt.Errorf("query release selector %q parsing error: %v", selector, err)
+	var index *int
+	if selector != "" {
+		i, err := strconv.Atoi(selector)
+		if err != nil {
+			return nil, parsedElement{}, fmt.Errorf("query release selector %q parsing error: %v", selector, err)
+		}
+		index = &i
 	}
 
 	if len(queryElements) == 0 {
@@ -22,7 +26,7 @@ func releaseQueryFactory(selector string, _ bool, queryElements []string) (Query
 					of.SetField("date", h.Date())
 				}
 			}, nil, false,
-			}, 0, i,
+			}, 0, index,
 		}, parsedElement{}, nil
 	}
 
@@ -31,7 +35,7 @@ func releaseQueryFactory(selector string, _ bool, queryElements []string) (Query
 		return nil, parsedElement{}, err
 	}
 
-	return &releaseQuery{projection, 0, i}, pe, nil
+	return &releaseQuery{projection, 0, index}, pe, nil
 }
 
 func releaseParserConfiguration() parserConfiguration {
@@ -77,7 +81,7 @@ func releaseParserConfiguration() parserConfiguration {
 type releaseQuery struct {
 	projections
 	cursor int
-	index  int
+	index  *int
 }
 
 func (q *releaseQuery) isCollection() bool {
@@ -93,7 +97,7 @@ func (q *releaseQuery) Enter(heading changelog.Heading) (bool, project) {
 	if !q.Accept(heading) {
 		return false, nil
 	}
-	selected := q.cursor == q.index
+	selected := q.index == nil || q.cursor == *q.index
 	q.cursor++
 
 	if !selected {

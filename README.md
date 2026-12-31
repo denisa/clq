@@ -314,7 +314,8 @@ For the sample changelog
 
 - *frontmatter* the optional frontmatter of the changelog.
 - *releases[]* all the releases defined in the changelog.  
-  releases can be indexed, starting at 0, to access a single release.
+  Use `releases[]` to return all releases in document order, or `releases[].version` for their versions.
+  Use an index starting at 0 to access a single release.
 - *title* the title of the changelog
 
 #### frontmatter
