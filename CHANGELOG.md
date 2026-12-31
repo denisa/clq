@@ -18,7 +18,7 @@ Categories, defined in [changemap.json](.github/clq/changemap.json):
   - `Fixed` for any bugfixes.
   - `Security` in case of vulnerabilities.
 
-## [Unreleased]
+## [1.10.0] - 2026-12-30
 
 ### Added
 
@@ -26,12 +26,15 @@ Categories, defined in [changemap.json](.github/clq/changemap.json):
   release validation; they apply only with `-release`, and the CLI option overrides the document setting.
   This validation is recommended before cutting a release or merging to main.
 - The changelog can start with a frontmatter section (YAML, JSON) that supports clq and custom settings.
-- `-query next_version` is the preferred alternative to `-nextVersion`.
-- `-nextVersion` returns the version of release[0] when it is not `[Unreleased]`, instead of failing.
+- `-nextVersion` returns the version of `release[0]` when it is not `[Unreleased]`, instead of failing.
+
+### Deprecated
+
+- The `-nextVersion` option is deprecated in favor of `-query next_version`.
 
 ### Fixed
 
-- Go Report Card has been sunset, removed the badge from the `README.md`
+- Go Report Card has been sunset, removed the badge from the `README.md`.
 - Coverall now natively supports `gcov`.
 - Switch `go test`  `-covermode=count`to plain `go test -cover`.
 
