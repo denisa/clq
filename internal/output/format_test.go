@@ -8,59 +8,66 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func mustResult(t *testing.T, format Format) string {
+	t.Helper()
+	result, err := format.Result()
+	require.NoError(t, err)
+	return result
+}
+
 func TestUnsupportedOutputFormat(t *testing.T) {
 	_, err := NewFormat("yaml")
 	require.Error(t, err)
 }
 
-func formatNoOutputDefined(format string) string {
+func formatNoOutputDefined(t *testing.T, format string) string {
 	of, _ := NewFormat(format)
 	of.Open(newHeading(changelog.IntroductionHeading, "Changelog"))
 	of.Close(newHeading(changelog.IntroductionHeading, "Changelog"))
-	return of.Result()
+	return mustResult(t, of)
 }
 
-func formatIntroductionHeading(format string) string {
+func formatIntroductionHeading(t *testing.T, format string) string {
 	of, _ := NewFormat(format)
 	title := "Changelog"
 	h := newHeading(changelog.IntroductionHeading, title)
 	of.Open(h)
 	of.SetField("title", title)
 	of.Close(h)
-	return of.Result()
+	return mustResult(t, of)
 }
 
-func formatReleaseHeading(format string) string {
+func formatReleaseHeading(t *testing.T, format string) string {
 	of, _ := NewFormat(format)
 	title := "[1.2.3] - 2020-05-16"
 	h := newHeading(changelog.ReleaseHeading, title)
 	of.Open(h)
 	of.SetField("title", title)
 	of.Close(h)
-	return of.Result()
+	return mustResult(t, of)
 }
 
-func formatChangeHeading(format string) string {
+func formatChangeHeading(t *testing.T, format string) string {
 	of, _ := NewFormat(format)
 	title := "Added"
 	h := newHeading(changelog.ChangeHeading, title)
 	of.Open(h)
 	of.SetField("title", title)
 	of.Close(h)
-	return of.Result()
+	return mustResult(t, of)
 }
 
-func formatChangeDescription(format string) string {
+func formatChangeDescription(t *testing.T, format string) string {
 	of, _ := NewFormat(format)
 	title := "foo"
 	h := newHeading(changelog.ChangeDescription, title)
 	of.Open(h)
 	of.Set(title)
 	of.Close(h)
-	return of.Result()
+	return mustResult(t, of)
 }
 
-func formatLoneArray(format string) string {
+func formatLoneArray(t *testing.T, format string) string {
 	of, _ := NewFormat(format)
 
 	h := newHeading(changelog.ChangeHeading, "Added")
@@ -79,7 +86,7 @@ func formatLoneArray(format string) string {
 		of.Close(h)
 	}
 	of.Close(h)
-	return of.Result()
+	return mustResult(t, of)
 }
 
 func newHeading(kind changelog.HeadingKind, text string) changelog.Heading {

@@ -6,14 +6,19 @@
 
 [![ci](https://github.com/denisa/clq/actions/workflows/ci.yaml/badge.svg?branch=main)](https://github.com/denisa/clq/actions/workflows/ci.yaml?query=branch%3Amain)
 [![coverage status](https://coveralls.io/repos/github/denisa/clq/badge.svg?branch=main)](https://coveralls.io/github/denisa/clq?branch=main)
-[![Go Report Card](https://goreportcard.com/badge/github.com/denisa/clq)](https://goreportcard.com/report/github.com/denisa/clq)
 [![Super-Linter](https://github.com/denisa/clq/actions/workflows/linter.yaml/badge.svg)](https://github.com/denisa/clq/actions/workflows/linter.yaml)
 
 ## usage
 
-clq always validates the complete changelog, stopping at its first error.
+clq is a changelog validation and query tool that enforces the [Keep a Changelog](https://keepachangelog.com/en/1.0.0/)
+conventions, with a few enhancements: amongst them, limited frontmatter customization and release labeling.
+
+In normal use, clq validates the complete changelog, stopping at its first error.
 If a query is given, clq then queries the changelog and returns the query result.
-clq handles standard input — when no arguments are present or an argument is "-" — or any number of files.
+If the query targets the frontmatter block, the query is evaluated against the frontmatter metadata
+and the changelog content is ignored.
+
+clq handles standard input — when no arguments are present or an argument is `-` — or any number of files.
 
 clq exits with a status of 0 if all files are valid, and with a non-zero status
 if any file fails to validate. It writes to standard output the result of the query if a query was given.
@@ -29,13 +34,15 @@ Options are:
   -changeMap name
       name of a file defining the mapping from change kind to semantic version change
   -nextVersion
-      Print the version for the [Unreleased] section
+      Print the next version, either release[0]'s version or what the [Unreleased] section will be (prefer `-query next_version`)
   -output format
       the format to apply to the result of a (complex) query. Supports `json` and `md` (markdown); defaults to `json`
   -query string
       A query to extract information out of the change log
   -release
       Enable release-mode validation
+  -validation mode
+      Set release validation mode: `released` or `unreleased` (requires `-release`)
   -with-filename
       Always print filename headers with output lines
 ```
@@ -45,12 +52,41 @@ Example:
 - `clq CHANGELOG.md`  
   validates the file.
 - `clq -release CHANGELOG.md`  
-  validates the file and further enforces that the most recent release is neither *[Unreleased]*
-  nor has been *[YANKED]*. This validation is recommended before cutting a release or merging to main.
+  validates the file and by default requires the most recent release to be neither *[Unreleased]*
+  nor *[YANKED]*. Use `-validation unreleased` or a document setting to allow *[Unreleased]*.
+  This validation is recommended before cutting a release or merging to main.
 - `clq -query releases[0].version CHANGELOG.md`  
   validates the complete changelog and returns the version of the most recent release.
-- `clq -nextVersion CHANGELOG.md`
-  validates the complete changelog and prints the version implied by the `[Unreleased]` changes and the most recent released version.
+- `clq -query next_version CHANGELOG.md`
+  validates the complete changelog and prints the version implied by the `[Unreleased]` changes and the most recent
+  released version; if release[0] is not `[Unreleased]`, prints its version. `-nextVersion` is the older equivalent.
+
+### Document settings
+
+A changelog may begin with YAML or TOML front matter. The following YAML example
+sets defaults for this document:
+
+```yaml
+---
+clq:
+  changeMap:
+    - name: Custom
+      increment: patch
+  validation: unreleased
+---
+```
+
+`clq.changeMap` accepts a structured list of mappings; an explicit `-changeMap` takes precedence.
+
+`clq.validation` accepts `released` or `unreleased` and only applies when `-release` is specified.
+The default is `released`, which rejects `[Unreleased]`; `unreleased` allows it.
+The `-validation` command-line option overrides the document setting, but does not enable release
+validation by itself.
+
+Front matter can also be queried from the command line, for example `-query frontmatter.clq.validation` returns
+the configured validation mode, or an empty result if the attribute is not defined.
+
+Front matter can contain any custom attribute and these values can be queried.
 
 ### Execution with Docker
 
@@ -76,25 +112,28 @@ This image, larger, is for use by the [clq-action](https://github.com/denisa/clq
 ## Grammar for supported Changelog
 
 ```text
-CHANGELOG       = INTRODUCTION, RELEASES;
-INTRODUCTION    = TITLE, { ? markdown paragraph ? };
-TITLE           = "# ", ? inline content ?, LINE-ENDING;
-RELEASES        = [ UNRELEASED ], { RELEASED };
-UNRELEASED      = UNRELEASED-HEAD, { CHANGES };
-RELEASED        = RELEASED-HEAD, { CHANGES };
-UNRELEASED-HEAD = "## [Unreleased]", LINE-ENDING;
-RELEASED-HEAD   = "## [", SEMVER, "] - ", ISO-DATE, [ " [YANKED]" ], [ LABEL ], LINE-ENDING;
-LABEL           = ? inline content, but not "[YANKED]" ?
-CHANGES         = CHANGE-KIND, { CHANGE-DESC };
-CHANGE-KIND     = "### ", ( "Added" | "Changed" | "Deprecated" | "Removed" | "Fixed" | "Security" ), LINE-ENDING;
-CHANGE-DESC     = "- ", ? inline content ?, LINE-ENDING;
-SEMVER          = ? see https://semver.org ?;
-ISO-DATE        = YEAR, "-", MONTH, "-" DAY;
-YEAR            = DIGIT, DIGIT, DIGIT, DIGIT;
-MONTH           = DIGIT, DIGIT;
-DAY             = DIGIT, DIGIT;
-LINE-ENDING     = "U+000A" | "U+000D" | "U+000DU+000A";
-DIGIT           = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
+CHANGELOG         = [ FRONTMATTER ] INTRODUCTION, RELEASES;
+FRONTMATTER       = FRONTMATTER-YAML | FRONTMATTER-TOML;
+FRONTMATTER-YAML  = "---", LINE-ENDING, { ? yaml content ? }, "---", LINE-ENDING;
+FRONTMATTER-TOML  = "+++", LINE-ENDING, { ? toml content ? }, "+++", LINE-ENDING;
+INTRODUCTION      = TITLE, { ? markdown paragraph ? };
+TITLE             = "# ", ? inline content ?, LINE-ENDING;
+RELEASES          = [ UNRELEASED ], { RELEASED };
+UNRELEASED        = UNRELEASED-HEAD, { CHANGES };
+RELEASED          = RELEASED-HEAD, { CHANGES };
+UNRELEASED-HEAD   = "## [Unreleased]", LINE-ENDING;
+RELEASED-HEAD     = "## [", SEMVER, "] - ", ISO-DATE, [ " [YANKED]" ], [ LABEL ], LINE-ENDING;
+LABEL             = ? inline content, but not "[YANKED]" ?
+CHANGES           = CHANGE-KIND, { CHANGE-DESC };
+CHANGE-KIND       = "### ", ( "Added" | "Changed" | "Deprecated" | "Removed" | "Fixed" | "Security" ), LINE-ENDING;
+CHANGE-DESC       = "- ", ? inline content ?, LINE-ENDING;
+SEMVER            = ? see https://semver.org ?;
+ISO-DATE          = YEAR, "-", MONTH, "-" DAY;
+YEAR              = DIGIT, DIGIT, DIGIT, DIGIT;
+MONTH             = DIGIT, DIGIT;
+DAY               = DIGIT, DIGIT;
+LINE-ENDING       = "U+000A" | "U+000D" | "U+000DU+000A";
+DIGIT             = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9";
 ```
 
 Note:
@@ -211,9 +250,12 @@ JSON file. The example extend on the previous one and define emoji for each chan
 
 ## Experimental Extension to the standard
 
-It is possible to use the change map file to define other change kinds, be they translation of the standard one, or new ones.
-It is also possible to assign change kinds to the 'build' SemVer though those cannot be the single contribution of a release, as they would not increment the release number.
-Please see [a French translation](docs/changemap/changedIsMajorWithEmoji_fr.json) and [using build for documentation](docs/changemap/withDocumentation.json).
+It is possible to use the change map file to define other change kinds, be they translation of the standard one, or new
+ones.
+It is also possible to assign change kinds to the 'build' SemVer though those cannot be the single contribution of a
+release, as they would not increment the release number.
+Please see [a French translation](docs/changemap/changedIsMajorWithEmoji_fr.json)
+and [using build for documentation](docs/changemap/withDocumentation.json).
 
 ## Query Expression Language
 
@@ -270,9 +312,25 @@ For the sample changelog
 
 #### changelog
 
+- *frontmatter* the optional frontmatter of the changelog.
 - *releases[]* all the releases defined in the changelog.  
   releases can be indexed, starting at 0, to access a single release.
 - *title* the title of the changelog
+
+#### frontmatter
+
+Any attribute defined in the frontmatter can be queried.
+
+Collection attributes support indexed access and wildcard projections. For example,
+`frontmatter.clq.changeMap[0].name` returns the first entry's name, while
+`frontmatter.clq.changeMap[].name` returns the names from every entry. Wildcards can be nested,
+such as `frontmatter.groups[].items[]`. JSON output represents wildcard results as an array;
+Markdown output renders collection values as a bulleted list.
+
+Append `/` to query recursively, for example `frontmatter.items[]/` or
+`frontmatter.clq/`. Use `frontmatter/` to select the entire frontmatter.
+Structured frontmatter values already include all descendants without `/`, so adding
+it preserves the same result; scalars have no children.
 
 #### release
 

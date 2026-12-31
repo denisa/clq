@@ -1,4 +1,4 @@
-package query
+package changelog
 
 import (
 	"github.com/denisa/clq/internal/changelog"
@@ -16,7 +16,8 @@ func introductionQueryFactory(_ string, _ bool, queryElements []string) (Query, 
 
 func changelogParserConfiguration() parserConfiguration {
 	return parserConfiguration{"introduction", expectedElements{
-		"releases": {false, nil, nil, releaseQueryFactory},
+		"next_version": {true, nil, nil, nextVersionQueryFactory},
+		"releases":     {false, nil, nil, releaseQueryFactory},
 		"title": {true, func(of output.Format, h changelog.Heading) {
 			if h, ok := h.(changelog.Introduction); ok {
 				of.Set(h.DisplayTitle())

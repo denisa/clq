@@ -16,7 +16,7 @@ import (
 // A Validator struct is an implementation of renderer.NodeRenderer that validates
 // a changelog.
 type Validator struct {
-	release                  bool
+	allowUnreleased, release bool
 	changeKind               *changelog.ChangeKind
 	text                     strings.Builder
 	hasIntroductionHeading   bool
@@ -25,17 +25,17 @@ type Validator struct {
 	hasChangeDescriptions    bool
 	changelog                *changelog.Changelog
 	previousRelease          changelog.Release
-	nextVersion              string
 }
 
 func NewValidator(config config.Config) *Validator {
 	hf := changelog.NewHeadingFactory(config.ChangeKind())
 
 	r := &Validator{
-		release:    config.IsRelease(),
-		changeKind: config.ChangeKind(),
-		changes:    make(changelog.ChangeMap),
-		changelog:  changelog.NewChangelog(hf),
+		allowUnreleased: config.IsUnreleasedAllowed(),
+		release:         config.IsRelease(),
+		changeKind:      config.ChangeKind(),
+		changes:         make(changelog.ChangeMap),
+		changelog:       changelog.NewChangelog(hf),
 	}
 
 	if ok, listeners := config.Listeners(); ok {
@@ -43,17 +43,6 @@ func NewValidator(config config.Config) *Validator {
 	}
 
 	return r
-}
-
-func (r *Validator) NextVersion() string {
-	if r.nextVersion == "" {
-		return "0.1.0"
-	}
-	return r.nextVersion
-}
-
-func (r *Validator) FirstReleaseIsUnreleased() bool {
-	return r.h1Unreleased
 }
 
 func (r *Validator) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
@@ -128,11 +117,6 @@ func (r *Validator) visitHeading2() (ast.WalkStatus, error) {
 		return ast.WalkStop, err
 	}
 
-	if r.h1Unreleased && r.nextVersion == "" && release.HasBeenReleased() {
-		increment, _ := r.changeKind.IncrementFor(r.changes)
-		r.nextVersion = release.NextRelease(increment).String()
-	}
-
 	if r.previousRelease.IsRelease() && release.IsRelease() {
 		changeKind := r.changeKind
 		increment, trigger := changeKind.IncrementFor(r.changes)
@@ -174,7 +158,7 @@ func (r *Validator) validateReleaseHeading(release changelog.Release) error {
 			}
 		}
 	} else {
-		if r.release {
+		if r.release && !r.allowUnreleased {
 			return fmt.Errorf("validation error: \"[Unreleased]\" not supported in release mode %v", r.changelog)
 		}
 		if r.h1Unreleased {

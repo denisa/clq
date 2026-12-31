@@ -21,7 +21,7 @@ clean:
 
 .PHONY: test
 test: ${OUT}
-	go test -v ./... -covermode=count -coverprofile=${OUT}coverage.out -coverpkg=./...
+	go test -v ./... -cover -coverprofile=${OUT}coverage.out -coverpkg=./...
 
 .PHONY: cov
 cov: test

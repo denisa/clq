@@ -2,6 +2,7 @@ package output
 
 import (
 	"encoding/json"
+	"fmt"
 
 	"github.com/denisa/clq/internal/changelog"
 )
@@ -18,22 +19,25 @@ type jsonResult struct {
 	kind  changelog.HeadingKind
 }
 
-func (rc *jsonResultCollector) Result() string {
+func (rc *jsonResultCollector) Result() (string, error) {
 	if len(rc.results) == 0 {
 		if rc.collection {
-			return "[]"
+			return "[]", nil
 		}
-		return ""
+		return "", nil
 	}
 	if rc.results[0].value == nil {
-		return "{}"
+		return "{}", nil
 	}
 	if result, ok := (rc.results[0].value).(string); ok {
-		return result
+		return result, nil
 	}
 
-	jsonString, _ := json.Marshal(rc.results[0].value)
-	return string(jsonString)
+	jsonString, err := json.Marshal(rc.results[0].value)
+	if err != nil {
+		return "", fmt.Errorf("marshal query result: %w", err)
+	}
+	return string(jsonString), nil
 }
 
 func (rc *jsonResultCollector) Open(heading changelog.Heading) {
@@ -76,7 +80,15 @@ func (rc *jsonResultCollector) SetCollection() {
 }
 
 func (rc *jsonResultCollector) Set(value string) {
-	rc.results[len(rc.results)-1].value = value
+	rc.SetValue(value)
+}
+
+func (rc *jsonResultCollector) SetValue(value any) {
+	if len(rc.results) == 0 {
+		rc.results = append(rc.results, jsonResult{value: value})
+	} else {
+		rc.results[len(rc.results)-1].value = value
+	}
 }
 
 func (rc *jsonResultCollector) SetField(name string, value string) {
