@@ -83,3 +83,55 @@ func TestMdResultCollectorMarshalErrorInCollection(t *testing.T) {
 	require.Empty(t, result)
 	require.ErrorContains(t, err, "marshal query result: json: unsupported type: chan int")
 }
+
+func TestMdResultCollectorMultilineListItems(t *testing.T) {
+	tests := []struct {
+		name     string
+		value    any
+		expected string
+	}{
+		{
+			name:     "blank line inside item",
+			value:    []string{"first\n\nsecond"},
+			expected: "- first\n\n  second",
+		},
+		{
+			name:     "single newline inside item",
+			value:    []string{"first\nsecond"},
+			expected: "- first\n  second",
+		},
+		{
+			name:     "preserves relative indentation",
+			value:    []string{"first\n  nested"},
+			expected: "- first\n    nested",
+		},
+		{
+			name:     "trailing newline before next item",
+			value:    []string{"first\n\nsecond\n", "third"},
+			expected: "- first\n\n  second\n\n- third",
+		},
+		{
+			name:     "leading newline inside item",
+			value:    []string{"\nsecond"},
+			expected: "- \n  second",
+		},
+		{
+			name:     "crlf blank line inside item",
+			value:    []string{"first\r\n\r\nsecond"},
+			expected: "- first\r\n\r\n  second",
+		},
+		{
+			name:     "multiline scalar stays unindented",
+			value:    "first\n\nsecond",
+			expected: "first\n\nsecond",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			collector := &mdResultCollector{}
+			collector.SetValue(tt.value)
+			require.Equal(t, tt.expected, mustResult(t, collector))
+		})
+	}
+}

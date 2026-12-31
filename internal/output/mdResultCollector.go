@@ -57,9 +57,7 @@ func (rc *mdResultCollector) SetValue(value any) {
 				rc.err = fmt.Errorf("marshal query result: %w", err)
 				return
 			}
-			rc.result.WriteString("- ")
-			rc.result.WriteString(text)
-			rc.result.WriteString("\n")
+			rc.writeListItem(text)
 		}
 		rc.prefix = ""
 		return
@@ -70,6 +68,20 @@ func (rc *mdResultCollector) SetValue(value any) {
 		return
 	}
 	rc.Set(text)
+}
+
+func (rc *mdResultCollector) writeListItem(value string) {
+	lines := strings.Split(value, "\n")
+	rc.result.WriteString("- ")
+	rc.result.WriteString(lines[0])
+	rc.result.WriteString("\n")
+	for _, line := range lines[1:] {
+		if line != "" && line != "\r" {
+			rc.result.WriteString("  ")
+		}
+		rc.result.WriteString(line)
+		rc.result.WriteString("\n")
+	}
 }
 
 func collectionValues(value any) ([]any, bool) {
