@@ -189,6 +189,11 @@
     "error": "❗️ validation error: release \"[1.2.3] - 2020-02-28\" should sort before \"[1.2.2] - 2020-02-29\"\n"
   },
   {
+    "name": "sort_version_and_date_older_release_first.md",
+    "result": 1,
+    "error": "❗️ validation error: release \"[1.2.3] - 2020-02-29\" is a newer release than \"[1.2.2] - 2020-02-28\"\n"
+  },
+  {
     "name": "unreleased_and_yanked.md",
     "result": 0
   },

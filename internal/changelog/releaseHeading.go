@@ -134,6 +134,9 @@ func (h Release) NextRelease(semverIdentifier semverConstants.Identifier) semver
 // version has been incremented.
 func (h Release) IsNewerThan(other Release) error {
 	if h.date.Before(other.date) {
+		if h.version.LT(other.version) {
+			return fmt.Errorf("validation error: release %q is a newer release than %q", other.Title(), h.Title())
+		}
 		return fmt.Errorf("validation error: release %q should be older than %q", other.Title(), h.Title())
 	}
 	if h.version.LTE(other.version) {
