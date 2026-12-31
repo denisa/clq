@@ -78,9 +78,9 @@ func TestAllReleases(t *testing.T) {
 	result, err := apply("releases[]", headings)
 	require.NoError(t, err)
 	require.JSONEq(t, `[
-        {"version":"1.2.3","date":"2020-05-16"},
-        {"version":"1.2.2","date":"2020-05-15"}
-    ]`, result)
+		{"version":"1.2.3","date":"2020-05-16"},
+		{"version":"1.2.2","date":"2020-05-15"}
+	]`, result)
 
 	result, err = apply("releases[].version", headings)
 	require.NoError(t, err)
