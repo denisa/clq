@@ -29,9 +29,6 @@ func (h HeadingsFactory) newRelease(title string) (Heading, error) {
 		if matches := releaseRE.FindStringSubmatch(title); matches != nil {
 			groups := releaseRE.SubexpNames()
 			index := subexp(groups, "semver")
-			if matches[index] == "" {
-				return nil, fmt.Errorf("validation error: Version missing for %v", title)
-			}
 			version, err := semver.Make(matches[index])
 			if err != nil {
 				return nil, fmt.Errorf("validation error: Illegal version (%v) for %v", err, title)

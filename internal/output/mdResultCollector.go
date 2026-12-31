@@ -1,6 +1,9 @@
 package output
 
 import (
+	"encoding/json"
+	"fmt"
+	"reflect"
 	"strings"
 
 	"github.com/denisa/clq/internal/changelog"
@@ -10,10 +13,14 @@ import (
 type mdResultCollector struct {
 	result strings.Builder
 	prefix string
+	err    error
 }
 
-func (rc *mdResultCollector) Result() string {
-	return strings.TrimSuffix(rc.result.String(), "\n")
+func (rc *mdResultCollector) Result() (string, error) {
+	if rc.err != nil {
+		return "", rc.err
+	}
+	return strings.TrimSuffix(rc.result.String(), "\n"), nil
 }
 
 func (rc *mdResultCollector) Open(heading changelog.Heading) {
@@ -40,6 +47,59 @@ func (rc *mdResultCollector) Set(value string) {
 	rc.result.WriteString(value)
 	rc.result.WriteString("\n")
 	rc.prefix = ""
+}
+
+func (rc *mdResultCollector) SetValue(value any) {
+	if items, ok := collectionValues(value); ok {
+		for _, item := range items {
+			text, err := valueString(item)
+			if err != nil {
+				rc.err = fmt.Errorf("marshal query result: %w", err)
+				return
+			}
+			rc.result.WriteString("- ")
+			rc.result.WriteString(text)
+			rc.result.WriteString("\n")
+		}
+		rc.prefix = ""
+		return
+	}
+	text, err := valueString(value)
+	if err != nil {
+		rc.err = fmt.Errorf("marshal query result: %w", err)
+		return
+	}
+	rc.Set(text)
+}
+
+func collectionValues(value any) ([]any, bool) {
+	reflected := reflect.ValueOf(value)
+	if !reflected.IsValid() || (reflected.Kind() != reflect.Slice && reflected.Kind() != reflect.Array) {
+		return nil, false
+	}
+	items := make([]any, reflected.Len())
+	for i := range items {
+		items[i] = reflected.Index(i).Interface()
+	}
+	return items, true
+}
+
+func valueString(value any) (string, error) {
+	if text, ok := value.(string); ok {
+		return text, nil
+	}
+	if value == nil {
+		return "null", nil
+	}
+	reflected := reflect.ValueOf(value)
+	if reflected.Kind() == reflect.Map || reflected.Kind() == reflect.Slice || reflected.Kind() == reflect.Array {
+		encoded, err := json.Marshal(value)
+		if err != nil {
+			return "", err
+		}
+		return string(encoded), nil
+	}
+	return fmt.Sprint(value), nil
 }
 
 func (rc *mdResultCollector) SetField(name string, value string) {
