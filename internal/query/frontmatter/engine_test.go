@@ -187,6 +187,13 @@ func TestQuerySupportsCollectionSelectors(t *testing.T) {
 			format:   "md",
 			expected: "- first\n- second",
 		},
+		{
+			name:     "markdown multiline wildcard projection",
+			metadata: map[string]any{"items": []any{"first\n\nsecond", "third"}},
+			query:    "frontmatter.items[]",
+			format:   "md",
+			expected: "- first\n\n  second\n- third",
+		},
 	}
 
 	for _, tt := range tests {

@@ -129,6 +129,7 @@ func TestFrontMatterSettings(t *testing.T) {
 		{name: "missing front matter query", input: "---\nclq:\n  custom: {}\n---\n" + body, args: []string{"-query", "frontmatter.clq.custom.arbitrary"}, output: ""},
 		{name: "front matter setting query", input: "---\nclq:\n  validation: unreleased\n---\n" + body, args: []string{"-query", "frontmatter.clq.validation"}, output: "unreleased\n"},
 		{name: "yaml front matter collection query", input: "---\nitems:\n  - name: first\n  - name: second\n---\n" + body, args: []string{"-query", "frontmatter.items[].name"}, output: `["first","second"]` + "\n"},
+		{name: "yaml front matter multiline list item markdown", input: "---\nitems:\n  - |-\n    first\n\n    second\n  - third\n---\n" + body, args: []string{"-output", "md", "-query", "frontmatter.items[]"}, output: "- first\n\n  second\n- third\n"},
 		{name: "toml front matter indexed query", input: "+++\nitems = [{ name = 'first' }, { name = 'second' }]\n+++\n" + body, args: []string{"-query", "frontmatter.items[1].name"}, output: "second\n"},
 		{name: "yaml recursive root", input: "---\nproject:\n  name: example\n  tags: [one, two]\n---\n" + body, args: []string{"-query", "frontmatter/"}, output: `{"project":{"name":"example","tags":["one","two"]}}` + "\n"},
 		{name: "yaml recursive collection", input: "---\nitems:\n  - name: first\n    tags: [one, two]\n---\n" + body, args: []string{"-query", "frontmatter.items[]/"}, output: `[{"name":"first","tags":["one","two"]}]` + "\n"},
