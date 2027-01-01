@@ -18,6 +18,13 @@ Categories, defined in [changemap.json](.github/clq/changemap.json):
   - `Fixed` for any bugfixes.
   - `Security` in case of vulnerabilities.
 
+## [1.10.2] - 2027-01-01
+
+### Fixed
+
+- Support contributions from the community with contributions guidelines, an `AGENTS.md` file.
+- Allow the main workflow to pass with un-configured forked repositories.
+
 ## [1.10.1] - 2026-12-31
 
 ### Fixed

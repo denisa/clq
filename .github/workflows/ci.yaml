@@ -42,7 +42,18 @@ jobs:
     environment: dockerhub
     steps:
       - uses: actions/checkout@v7
+      - id: docker-login-credentials
+        run: |
+          [ "${RUNNER_DEBUG}" == 1 ] && set -xv
+          set -u
+
+          if [ -z "${{ secrets.DOCKER_HUB_USERNAME }}" ] &&  [ -z "${{ secrets.DOCKER_HUB_ACCESS_TOKEN }}" ]; then
+            echo "skip=true" >>"${GITHUB_OUTPUT}"
+            echo "::notice::Credentials not provided, this job will have reduced access to docker hub."
+            echo "Add the GitHub secrets 'DOCKER_HUB_USERNAME' and 'DOCKER_HUB_ACCESS_TOKEN'"
+          fi
       - uses: docker/login-action@v4
+        if: ${{ ! steps.docker-login-credentials.outputs.skip }}
         with:
           registry: dhi.io
           username: ${{ secrets.DOCKER_HUB_USERNAME }}
